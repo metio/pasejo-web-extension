@@ -261,6 +261,55 @@
     "message": "El host no liberó esta credencial para este sitio. Actualice y vuelva a elegir la coincidencia.",
     "description": "Host error: the host refused to release the picked credential for the page's site."
   },
+  "errorPolicyGeneric": {
+    "message": "Una política de la organización lo prohíbe.",
+    "description": "Host error: an organization policy refused the request, and the reply named no usable policy."
+  },
+  "errorPolicyForbidden": {
+    "message": "La política $KEY$ de la organización lo prohíbe.",
+    "description": "Host error: the organization policy named by KEY forbids the request.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "errorPolicyOutdated": {
+    "message": "La organización exige pasejo $MINIMUM$ o posterior; actualice pasejo.",
+    "description": "Host error: the organization requires a pasejo release of at least MINIMUM (a calendar version such as 2026.12.7).",
+    "placeholders": { "minimum": { "content": "$1" } }
+  },
+  "errorPolicyProtection": {
+    "message": "La organización exige protección de claves de nivel «$REQUIRED$» para este dispositivo.",
+    "description": "Host error: the organization requires the key protection level REQUIRED (one of policyLevelVerified / policyLevelHardware) for this device.",
+    "placeholders": { "required": { "content": "$1" } }
+  },
+  "errorPolicyUnsupported": {
+    "message": "Esta versión de pasejo no conoce la política $KEY$ de la organización; actualice pasejo.",
+    "description": "Host error: this pasejo release does not know the organization policy KEY.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "errorPolicyServer": {
+    "message": "El servidor lo rechazó en virtud de la política $KEY$ de la organización.",
+    "description": "Host error: the pasejo server refused the request under the organization policy KEY.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "policyLevelVerified": {
+    "message": "verificado",
+    "description": "Key-protection level inserted into errorPolicyProtection: a key protected by a passphrase, sealed by the platform or held in hardware, as opposed to a plain key file."
+  },
+  "policyLevelHardware": {
+    "message": "hardware",
+    "description": "Key-protection level inserted into errorPolicyProtection: keys held in hardware."
+  },
+  "policySourceOrganization": {
+    "message": "Establecida por la organización.",
+    "description": "Sentence appended to a policy refusal: the organization set the policy."
+  },
+  "policySourceDevice": {
+    "message": "Establecida por la administración de este equipo.",
+    "description": "Sentence appended to a policy refusal: the computer's management (device policy) set the policy."
+  },
+  "policySourceOperator": {
+    "message": "Establecida por el operador del servidor.",
+    "description": "Sentence appended to a policy refusal: the operator of the pasejo server set the policy."
+  },
   "confirmFillPrompt": {
     "message": "¿Rellenar $NAME$ en $HOST$? Este secreto pide confirmación cada vez que se rellena.",
     "description": "Prompt on a result row whose secret asks to be confirmed before every fill.",

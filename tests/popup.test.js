@@ -39,6 +39,7 @@ const EXPOSED = [
   "coerceHostStoreMap",
   "pruneMapToCap",
   "renderHostError",
+  "policyRefusalCopy",
   "runQuery",
   "runMultiStoreQuery",
   "showMatches",
@@ -243,7 +244,7 @@ async function setUp({
       : {
           ok: true,
           response: {
-            protocol_version: 2,
+            protocol_version: 3,
             stores: [{ name: "personal", default: true }],
             results: [],
           },
@@ -373,16 +374,17 @@ describe("popup.js", () => {
   });
 
   describe("isCompatibleProtocol", () => {
-    it("accepts version 2", async () => {
+    it("accepts version 3", async () => {
       const { popup } = await setUp();
-      expect(popup.isCompatibleProtocol(2)).toBe(true);
+      expect(popup.isCompatibleProtocol(3)).toBe(true);
     });
 
-    it("rejects every other integer version, including the metadata-and-secrets version 1", async () => {
+    it("rejects every other integer version, including the metadata-and-secrets version 1 and the version 2 without policy refusals", async () => {
       const { popup } = await setUp();
       expect(popup.isCompatibleProtocol(0)).toBe(false);
       expect(popup.isCompatibleProtocol(1)).toBe(false);
-      expect(popup.isCompatibleProtocol(3)).toBe(false);
+      expect(popup.isCompatibleProtocol(2)).toBe(false);
+      expect(popup.isCompatibleProtocol(4)).toBe(false);
       expect(popup.isCompatibleProtocol(99)).toBe(false);
     });
 
@@ -1547,6 +1549,160 @@ describe("popup.js", () => {
       const { popup } = await setUp();
       expect(popup.renderHostError({ error: "decode_error" })).toBeNull();
     });
+
+    it("words a policy refusal from its policy object and drops the host's hint", async () => {
+      const { popup } = await setUp();
+      popup.renderHostError({
+        error: "policy_forbidden",
+        store: "team",
+        hint: "host fallback text",
+        policy: {
+          key: "min_client_version",
+          reason: "outdated",
+          source: "organization",
+          minimum: "9999.1.1",
+        },
+      });
+      expect(popup.elements.status.textContent).toBe(
+        "The organization requires pasejo 9999.1.1 or later; update pasejo. Set by the organization.",
+      );
+      expect(popup.elements.status.classList.contains("error")).toBe(true);
+    });
+
+    it("falls back to the generic policy copy and the hint when the policy object is unusable", async () => {
+      const { popup } = await setUp();
+      popup.renderHostError({
+        error: "policy_forbidden",
+        hint: "host fallback text",
+        policy: { key: 42, reason: "outdated" },
+      });
+      expect(popup.elements.status.textContent).toBe(
+        "An organization policy forbids this. (host fallback text)",
+      );
+    });
+
+    it("falls back to the generic policy copy when the policy object is missing", async () => {
+      const { popup } = await setUp();
+      popup.renderHostError({ error: "policy_forbidden" });
+      expect(popup.elements.status.textContent).toBe(
+        "An organization policy forbids this.",
+      );
+    });
+  });
+
+  describe("policyRefusalCopy", () => {
+    it("names the minimum release of an outdated refusal", async () => {
+      const { popup } = await setUp();
+      expect(
+        popup.policyRefusalCopy({
+          key: "min_client_version",
+          reason: "outdated",
+          minimum: "2026.12.7",
+        }),
+      ).toBe(
+        "The organization requires pasejo 2026.12.7 or later; update pasejo.",
+      );
+    });
+
+    it("names the key protection level a protection refusal requires", async () => {
+      const { popup } = await setUp();
+      expect(
+        popup.policyRefusalCopy({
+          key: "key_protection",
+          reason: "protection",
+          required: "hardware",
+          source: "device",
+        }),
+      ).toBe(
+        "The organization requires hardware key protection for this device. Set by this computer's management.",
+      );
+      expect(
+        popup.policyRefusalCopy({
+          key: "key_protection",
+          reason: "protection",
+          required: "verified",
+        }),
+      ).toBe(
+        "The organization requires verified key protection for this device.",
+      );
+    });
+
+    it("asks for an update when this pasejo does not know the policy", async () => {
+      const { popup } = await setUp();
+      expect(
+        popup.policyRefusalCopy({ key: "future_rule", reason: "unsupported" }),
+      ).toBe(
+        "This pasejo does not know the organization's policy future_rule; update pasejo.",
+      );
+    });
+
+    it("names the server for a refusal the server answered", async () => {
+      const { popup } = await setUp();
+      expect(
+        popup.policyRefusalCopy({
+          key: "browser_fill",
+          reason: "server",
+          source: "operator",
+        }),
+      ).toBe(
+        "The server refused this under the organization's policy browser_fill. Set by the server's operator.",
+      );
+    });
+
+    it("words forbidden, limit, not_compared and unknown reasons as a prohibition", async () => {
+      const { popup } = await setUp();
+      for (const reason of ["forbidden", "limit", "not_compared", "fnord", undefined]) {
+        expect(popup.policyRefusalCopy({ key: "browser_fill", reason }), String(reason)).toBe(
+          "The organization's policy browser_fill forbids this.",
+        );
+      }
+    });
+
+    it("words a known reason with a missing or odd detail as a prohibition", async () => {
+      const { popup } = await setUp();
+      const prohibition = "The organization's policy min_client_version forbids this.";
+      for (const minimum of [undefined, 20261207, "latest", "2026.12.7 or so"]) {
+        expect(
+          popup.policyRefusalCopy({ key: "min_client_version", reason: "outdated", minimum }),
+          String(minimum),
+        ).toBe(prohibition);
+      }
+      for (const required of [undefined, "any", ["hardware"], { level: "hardware" }]) {
+        expect(
+          popup.policyRefusalCopy({ key: "min_client_version", reason: "protection", required }),
+          JSON.stringify(required),
+        ).toBe(prohibition);
+      }
+    });
+
+    it("leaves out an unknown or malformed source", async () => {
+      const { popup } = await setUp();
+      for (const source of ["neighbour", ["organization"], 7, null]) {
+        expect(
+          popup.policyRefusalCopy({ key: "browser_fill", reason: "forbidden", source }),
+          JSON.stringify(source),
+        ).toBe("The organization's policy browser_fill forbids this.");
+      }
+    });
+
+    it("returns null for a policy object without a well-formed key", async () => {
+      const { popup } = await setUp();
+      for (const policy of [
+        undefined,
+        null,
+        "min_client_version",
+        ["min_client_version"],
+        {},
+        { reason: "forbidden" },
+        { key: "", reason: "forbidden" },
+        { key: 7, reason: "forbidden" },
+        { key: "Min-Client-Version", reason: "forbidden" },
+        { key: "a".repeat(65), reason: "forbidden" },
+        { key: "<b>x</b>", reason: "forbidden" },
+      ]) {
+        expect(popup.policyRefusalCopy(policy), JSON.stringify(policy)).toBeNull();
+      }
+    });
   });
 
   describe("loadStores", () => {
@@ -1567,7 +1723,7 @@ describe("popup.js", () => {
       api.runtime.sendMessage.mockResolvedValueOnce({
         ok: true,
         response: {
-          protocol_version: 2,
+          protocol_version: 3,
           stores: [{ name: "personal", default: true }],
         },
       });
@@ -1580,7 +1736,7 @@ describe("popup.js", () => {
       const { api, popup } = await setUp();
       api.runtime.sendMessage.mockResolvedValueOnce({
         ok: true,
-        response: { protocol_version: 2 },
+        response: { protocol_version: 3 },
       });
       const stores = await popup.loadStores();
       expect(stores).toEqual([]);
@@ -1622,7 +1778,7 @@ describe("popup.js", () => {
       // trailing number reads as a clause ("extension speaks protocol
       // 1") rather than a sentence fragment ("extension speaks 1").
       expect(popup.elements.status.textContent).toMatch(
-        /extension speaks protocol 2/,
+        /extension speaks protocol 3/,
       );
     });
 
@@ -1641,7 +1797,7 @@ describe("popup.js", () => {
       const { api, popup } = await setUp();
       api.runtime.sendMessage.mockResolvedValueOnce({
         ok: true,
-        response: { protocol_version: 2, stores: "broken" },
+        response: { protocol_version: 3, stores: "broken" },
       });
       const result = await popup.loadStores();
       expect(result).toBeNull();
@@ -4079,7 +4235,7 @@ describe("popup.js", () => {
         .mockResolvedValueOnce({
           ok: true,
           response: {
-            protocol_version: 2,
+            protocol_version: 3,
             stores: [
               { name: "personal", default: true },
               { name: "work", default: false },
@@ -4147,7 +4303,7 @@ describe("popup.js", () => {
         .mockResolvedValueOnce({
           ok: true,
           response: {
-            protocol_version: 2,
+            protocol_version: 3,
             stores: [{ name: "personal", default: true }],
           },
         })
@@ -4193,7 +4349,7 @@ describe("popup.js", () => {
       loadStoresDeferred.resolve({
         ok: true,
         response: {
-          protocol_version: 2,
+          protocol_version: 3,
           stores: [
             { name: "a", default: true },
             { name: "b", default: false },
@@ -4231,7 +4387,7 @@ describe("popup.js", () => {
         .mockResolvedValueOnce({
           ok: true,
           response: {
-            protocol_version: 2,
+            protocol_version: 3,
             stores: [
               { name: "personal", default: true },
               { name: "work", default: false },
@@ -4271,7 +4427,7 @@ describe("popup.js", () => {
       loadStoresDeferred.resolve({
         ok: true,
         response: {
-          protocol_version: 2,
+          protocol_version: 3,
           stores: [
             { name: "a", default: true },
             { name: "b", default: false },
@@ -4318,7 +4474,7 @@ describe("popup.js", () => {
       api.runtime.sendMessage = vi.fn().mockResolvedValue({
         ok: true,
         response: {
-          protocol_version: 2,
+          protocol_version: 3,
           stores: [{ name: "personal", default: true }],
           results: [],
         },
@@ -4371,7 +4527,7 @@ describe("popup.js", () => {
       api.runtime.sendMessage = vi.fn().mockResolvedValue({
         ok: true,
         response: {
-          protocol_version: 2,
+          protocol_version: 3,
           stores: [{ name: "personal", default: true }],
           results: [],
         },
@@ -4456,7 +4612,7 @@ describe("popup.js", () => {
         .mockResolvedValueOnce({
           ok: true,
           response: {
-            protocol_version: 2,
+            protocol_version: 3,
             stores: [{ name: "personal", default: true }],
           },
         })

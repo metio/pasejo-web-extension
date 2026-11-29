@@ -261,6 +261,55 @@
     "message": "ホストはこのサイトに対してこの認証情報を開示しませんでした。更新して、もう一度一致項目を選んでください。",
     "description": "Host error: the host refused to release the picked credential for the page's site."
   },
+  "errorPolicyGeneric": {
+    "message": "組織のポリシーにより禁止されています。",
+    "description": "Host error: an organization policy refused the request, and the reply named no usable policy."
+  },
+  "errorPolicyForbidden": {
+    "message": "組織のポリシー $KEY$ により禁止されています。",
+    "description": "Host error: the organization policy named by KEY forbids the request.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "errorPolicyOutdated": {
+    "message": "組織は pasejo $MINIMUM$ 以降を必要としています。pasejo を更新してください。",
+    "description": "Host error: the organization requires a pasejo release of at least MINIMUM (a calendar version such as 2026.12.7).",
+    "placeholders": { "minimum": { "content": "$1" } }
+  },
+  "errorPolicyProtection": {
+    "message": "組織はこのデバイスに「$REQUIRED$」レベルの鍵保護を必要としています。",
+    "description": "Host error: the organization requires the key protection level REQUIRED (one of policyLevelVerified / policyLevelHardware) for this device.",
+    "placeholders": { "required": { "content": "$1" } }
+  },
+  "errorPolicyUnsupported": {
+    "message": "この pasejo は組織のポリシー $KEY$ を認識できません。pasejo を更新してください。",
+    "description": "Host error: this pasejo release does not know the organization policy KEY.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "errorPolicyServer": {
+    "message": "サーバーは組織のポリシー $KEY$ に基づいてこれを拒否しました。",
+    "description": "Host error: the pasejo server refused the request under the organization policy KEY.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "policyLevelVerified": {
+    "message": "検証済み",
+    "description": "Key-protection level inserted into errorPolicyProtection: a key protected by a passphrase, sealed by the platform or held in hardware, as opposed to a plain key file."
+  },
+  "policyLevelHardware": {
+    "message": "ハードウェア",
+    "description": "Key-protection level inserted into errorPolicyProtection: keys held in hardware."
+  },
+  "policySourceOrganization": {
+    "message": "組織によって設定されています。",
+    "description": "Sentence appended to a policy refusal: the organization set the policy."
+  },
+  "policySourceDevice": {
+    "message": "このコンピューターの管理者によって設定されています。",
+    "description": "Sentence appended to a policy refusal: the computer's management (device policy) set the policy."
+  },
+  "policySourceOperator": {
+    "message": "サーバーの運営者によって設定されています。",
+    "description": "Sentence appended to a policy refusal: the operator of the pasejo server set the policy."
+  },
   "confirmFillPrompt": {
     "message": "$NAME$ を $HOST$ に入力しますか？このシークレットは毎回確認を求めます。",
     "description": "Prompt on a result row whose secret asks to be confirmed before every fill.",

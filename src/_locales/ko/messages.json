@@ -261,6 +261,55 @@
     "message": "호스트가 이 사이트에 대해 이 자격 증명을 공개하지 않았습니다. 새로 고친 뒤 일치 항목을 다시 선택하세요.",
     "description": "Host error: the host refused to release the picked credential for the page's site."
   },
+  "errorPolicyGeneric": {
+    "message": "조직 정책에 따라 금지되어 있습니다.",
+    "description": "Host error: an organization policy refused the request, and the reply named no usable policy."
+  },
+  "errorPolicyForbidden": {
+    "message": "조직의 정책 $KEY$에 따라 금지되어 있습니다.",
+    "description": "Host error: the organization policy named by KEY forbids the request.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "errorPolicyOutdated": {
+    "message": "조직에서 pasejo $MINIMUM$ 이상을 요구합니다. pasejo를 업데이트하세요.",
+    "description": "Host error: the organization requires a pasejo release of at least MINIMUM (a calendar version such as 2026.12.7).",
+    "placeholders": { "minimum": { "content": "$1" } }
+  },
+  "errorPolicyProtection": {
+    "message": "조직에서 이 기기에 '$REQUIRED$' 수준의 키 보호를 요구합니다.",
+    "description": "Host error: the organization requires the key protection level REQUIRED (one of policyLevelVerified / policyLevelHardware) for this device.",
+    "placeholders": { "required": { "content": "$1" } }
+  },
+  "errorPolicyUnsupported": {
+    "message": "이 pasejo는 조직의 정책 $KEY$을(를) 알지 못합니다. pasejo를 업데이트하세요.",
+    "description": "Host error: this pasejo release does not know the organization policy KEY.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "errorPolicyServer": {
+    "message": "서버가 조직의 정책 $KEY$에 따라 이를 거부했습니다.",
+    "description": "Host error: the pasejo server refused the request under the organization policy KEY.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "policyLevelVerified": {
+    "message": "검증됨",
+    "description": "Key-protection level inserted into errorPolicyProtection: a key protected by a passphrase, sealed by the platform or held in hardware, as opposed to a plain key file."
+  },
+  "policyLevelHardware": {
+    "message": "하드웨어",
+    "description": "Key-protection level inserted into errorPolicyProtection: keys held in hardware."
+  },
+  "policySourceOrganization": {
+    "message": "조직에서 설정했습니다.",
+    "description": "Sentence appended to a policy refusal: the organization set the policy."
+  },
+  "policySourceDevice": {
+    "message": "이 컴퓨터의 관리자가 설정했습니다.",
+    "description": "Sentence appended to a policy refusal: the computer's management (device policy) set the policy."
+  },
+  "policySourceOperator": {
+    "message": "서버 운영자가 설정했습니다.",
+    "description": "Sentence appended to a policy refusal: the operator of the pasejo server set the policy."
+  },
   "confirmFillPrompt": {
     "message": "$HOST$에 $NAME$을(를) 채울까요? 이 비밀은 채울 때마다 확인을 요구합니다.",
     "description": "Prompt on a result row whose secret asks to be confirmed before every fill.",

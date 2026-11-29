@@ -474,6 +474,13 @@ async function recallStoreForHost(hostname) {
 }
 
 function renderHostError(reply) {
+  if (reply.error === "policy_forbidden") {
+    const copy = policyRefusalCopy(reply.policy);
+    if (copy) {
+      setStatus(copy, "error");
+      return null;
+    }
+  }
   const messageId = ERROR_MESSAGE_IDS[reply.error];
   const copy = messageId
     ? t(messageId)
@@ -481,6 +488,73 @@ function renderHostError(reply) {
   const hint = reply.hint ? t("hostErrorHintSuffix", reply.hint) : "";
   setStatus(`${copy}${hint}`, "error");
   return null;
+}
+
+// `_locales` message id per policy source, for the sentence naming who
+// set the policy that refused a request.
+const POLICY_SOURCE_MESSAGE_IDS = Object.freeze({
+  organization: "policySourceOrganization",
+  device: "policySourceDevice",
+  operator: "policySourceOperator",
+});
+
+// `_locales` message id per key-protection level a `protection`
+// refusal can require.
+const POLICY_LEVEL_MESSAGE_IDS = Object.freeze({
+  verified: "policyLevelVerified",
+  hardware: "policyLevelHardware",
+});
+
+// The release format of `minimum` in an `outdated` refusal: the
+// calendar version `YYYY.M.D` pasejo releases carry.
+const CALVER = /^\d{4}\.\d{1,2}\.\d{1,2}$/;
+
+// The shape of a policy key: lowercase ASCII letters, digits and
+// underscores, starting with a letter, at most 64 characters. Anything
+// else is treated as malformed rather than shown on the status line.
+const POLICY_KEY = /^[a-z][a-z0-9_]{0,63}$/;
+
+// The localized wording of the `policy` object of a `policy_forbidden`
+// reply: one sentence for the reason, and a second one naming the
+// source when the host sent a known one. Returns null when `policy`
+// carries no usable key, so the caller falls back to the generic copy
+// plus the host's hint. A known reason whose detail field is missing or
+// malformed is worded as a plain prohibition under the key.
+function policyRefusalCopy(policy) {
+  if (!policy || typeof policy !== "object" || Array.isArray(policy)) {
+    return null;
+  }
+  const { key, reason, source, minimum, required } = policy;
+  if (typeof key !== "string" || !POLICY_KEY.test(key)) {
+    return null;
+  }
+  let copy;
+  if (
+    reason === "outdated" &&
+    typeof minimum === "string" &&
+    CALVER.test(minimum)
+  ) {
+    copy = t("errorPolicyOutdated", minimum);
+  } else if (
+    reason === "protection" &&
+    typeof required === "string" &&
+    Object.hasOwn(POLICY_LEVEL_MESSAGE_IDS, required)
+  ) {
+    copy = t("errorPolicyProtection", t(POLICY_LEVEL_MESSAGE_IDS[required]));
+  } else if (reason === "unsupported") {
+    copy = t("errorPolicyUnsupported", key);
+  } else if (reason === "server") {
+    copy = t("errorPolicyServer", key);
+  } else {
+    copy = t("errorPolicyForbidden", key);
+  }
+  if (
+    typeof source === "string" &&
+    Object.hasOwn(POLICY_SOURCE_MESSAGE_IDS, source)
+  ) {
+    copy = `${copy} ${t(POLICY_SOURCE_MESSAGE_IDS[source])}`;
+  }
+  return copy;
 }
 
 async function runQuery() {
