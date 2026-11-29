@@ -4,6 +4,7 @@
 const {
   ERROR_MESSAGE_IDS,
   PROTOCOL_VERSION,
+  SUPPORTED_PROTOCOL_VERSIONS,
   HOST_STORE_KEY,
   coerceHostStoreMap,
   api,
@@ -244,7 +245,7 @@ async function loadStores() {
 }
 
 function isCompatibleProtocol(version) {
-  return version === PROTOCOL_VERSION;
+  return SUPPORTED_PROTOCOL_VERSIONS.includes(version);
 }
 
 // DOM-only: rebuilds the store-selector dropdown to reflect `stores`
