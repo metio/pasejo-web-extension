@@ -68,10 +68,12 @@
     // The single `protocol_version` value the extension knows how to
     // talk to. Mirrors `PROTOCOL_VERSION` in src/browser/protocol.rs;
     // the extension refuses to operate against any host that doesn't
-    // report this exact number. Version 2 is the two-step release: a
-    // `query` answers with metadata only and a `reveal` releases one
-    // credential for one domain.
-    PROTOCOL_VERSION: 2,
+    // report this exact number. Version 2 introduced the two-step
+    // release: a `query` answers with metadata only and a `reveal`
+    // releases one credential for one domain. Version 3 adds the
+    // `policy_forbidden` error, whose `policy` object names the
+    // organization policy that refused the request.
+    PROTOCOL_VERSION: 3,
 
     // Storage key + helpers for the per-host remembered store (defined
     // above).
@@ -98,6 +100,7 @@
       NoStoreConfigured: "no_store_configured",
       ResponseTooLarge: "response_too_large",
       NotMatched: "not_matched",
+      PolicyForbidden: "policy_forbidden",
     }),
 
     // `_locales` message id per host error kind. Anything outside this
@@ -113,6 +116,9 @@
       decode_error: "errorDecodeError",
       response_too_large: "errorResponseTooLarge",
       not_matched: "errorNotMatched",
+      // The popup words a `policy_forbidden` reply from its `policy`
+      // object; this generic copy covers a reply without a usable one.
+      policy_forbidden: "errorPolicyGeneric",
     }),
 
     // Localized-string lookup (see `t` above), exposed so the popup and

@@ -261,6 +261,55 @@
     "message": "Der Host hat diese Zugangsdaten für diese Seite nicht freigegeben. Aktualisieren Sie und wählen Sie den Treffer erneut.",
     "description": "Host error: the host refused to release the picked credential for the page's site."
   },
+  "errorPolicyGeneric": {
+    "message": "Eine Richtlinie der Organisation verbietet das.",
+    "description": "Host error: an organization policy refused the request, and the reply named no usable policy."
+  },
+  "errorPolicyForbidden": {
+    "message": "Die Richtlinie $KEY$ der Organisation verbietet das.",
+    "description": "Host error: the organization policy named by KEY forbids the request.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "errorPolicyOutdated": {
+    "message": "Die Organisation verlangt pasejo $MINIMUM$ oder neuer; aktualisieren Sie pasejo.",
+    "description": "Host error: the organization requires a pasejo release of at least MINIMUM (a calendar version such as 2026.12.7).",
+    "placeholders": { "minimum": { "content": "$1" } }
+  },
+  "errorPolicyProtection": {
+    "message": "Die Organisation verlangt für dieses Gerät Schlüsselschutz der Stufe „$REQUIRED$“.",
+    "description": "Host error: the organization requires the key protection level REQUIRED (one of policyLevelVerified / policyLevelHardware) for this device.",
+    "placeholders": { "required": { "content": "$1" } }
+  },
+  "errorPolicyUnsupported": {
+    "message": "Diese pasejo-Version kennt die Richtlinie $KEY$ der Organisation nicht; aktualisieren Sie pasejo.",
+    "description": "Host error: this pasejo release does not know the organization policy KEY.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "errorPolicyServer": {
+    "message": "Der Server hat das aufgrund der Richtlinie $KEY$ der Organisation abgelehnt.",
+    "description": "Host error: the pasejo server refused the request under the organization policy KEY.",
+    "placeholders": { "key": { "content": "$1" } }
+  },
+  "policyLevelVerified": {
+    "message": "verifiziert",
+    "description": "Key-protection level inserted into errorPolicyProtection: a key protected by a passphrase, sealed by the platform or held in hardware, as opposed to a plain key file."
+  },
+  "policyLevelHardware": {
+    "message": "Hardware",
+    "description": "Key-protection level inserted into errorPolicyProtection: keys held in hardware."
+  },
+  "policySourceOrganization": {
+    "message": "Festgelegt von der Organisation.",
+    "description": "Sentence appended to a policy refusal: the organization set the policy."
+  },
+  "policySourceDevice": {
+    "message": "Festgelegt von der Verwaltung dieses Computers.",
+    "description": "Sentence appended to a policy refusal: the computer's management (device policy) set the policy."
+  },
+  "policySourceOperator": {
+    "message": "Festgelegt vom Betreiber des Servers.",
+    "description": "Sentence appended to a policy refusal: the operator of the pasejo server set the policy."
+  },
   "confirmFillPrompt": {
     "message": "$NAME$ auf $HOST$ ausfüllen? Dieser Eintrag verlangt vor jedem Ausfüllen eine Bestätigung.",
     "description": "Prompt on a result row whose secret asks to be confirmed before every fill.",

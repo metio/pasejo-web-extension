@@ -246,7 +246,7 @@ export function createHarness(initial) {
     const roster = api.__ports.length - 1;
     expect(nativePort(roster).postMessage).toHaveBeenCalledWith({ action: "list_stores" });
     nativePort(roster).__emitMessage({
-      protocol_version: 2,
+      protocol_version: 3,
       stores: [{ name: "personal", default: true }, { name: "work" }],
     });
     await settle();
