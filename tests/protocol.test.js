@@ -25,6 +25,7 @@ describe("protocol.js", () => {
     expect(Object.isFrozen(globalThis.PASEJO)).toBe(true);
     expect(globalThis.PASEJO.NATIVE_HOST).toBe("wtf.metio.pasejo");
     expect(globalThis.PASEJO.PROTOCOL_VERSION).toBe(3);
+    expect(globalThis.PASEJO.SUPPORTED_PROTOCOL_VERSIONS).toEqual([2, 3]);
     // Range-based negotiation (PROTOCOL_MIN/PROTOCOL_MAX) and the
     // dispatch threshold (MULTI_STORE_MIN_VERSION) were removed when
     // we collapsed to a single supported version — fail loudly if

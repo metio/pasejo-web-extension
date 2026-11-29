@@ -374,16 +374,16 @@ describe("popup.js", () => {
   });
 
   describe("isCompatibleProtocol", () => {
-    it("accepts version 3", async () => {
+    it("accepts version 3 and version 2, which lacks only policy refusals", async () => {
       const { popup } = await setUp();
       expect(popup.isCompatibleProtocol(3)).toBe(true);
+      expect(popup.isCompatibleProtocol(2)).toBe(true);
     });
 
-    it("rejects every other integer version, including the metadata-and-secrets version 1 and the version 2 without policy refusals", async () => {
+    it("rejects every other integer version, including the metadata-and-secrets version 1", async () => {
       const { popup } = await setUp();
       expect(popup.isCompatibleProtocol(0)).toBe(false);
       expect(popup.isCompatibleProtocol(1)).toBe(false);
-      expect(popup.isCompatibleProtocol(2)).toBe(false);
       expect(popup.isCompatibleProtocol(4)).toBe(false);
       expect(popup.isCompatibleProtocol(99)).toBe(false);
     });

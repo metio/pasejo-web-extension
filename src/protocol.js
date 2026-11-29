@@ -65,15 +65,18 @@
     // Must match `HOST_NAME` in the pasejo install-manifest module.
     NATIVE_HOST: "wtf.metio.pasejo",
 
-    // The single `protocol_version` value the extension knows how to
-    // talk to. Mirrors `PROTOCOL_VERSION` in src/browser/protocol.rs;
-    // the extension refuses to operate against any host that doesn't
-    // report this exact number. Version 2 introduced the two-step
-    // release: a `query` answers with metadata only and a `reveal`
-    // releases one credential for one domain. Version 3 adds the
+    // The newest `protocol_version` the extension speaks. Mirrors
+    // `PROTOCOL_VERSION` in src/browser/protocol.rs. Version 2 introduced
+    // the two-step release: a `query` answers with metadata only and a
+    // `reveal` releases one credential for one domain. Version 3 adds the
     // `policy_forbidden` error, whose `policy` object names the
     // organization policy that refused the request.
     PROTOCOL_VERSION: 3,
+
+    // Every `protocol_version` the extension operates against; it refuses
+    // any other host. Version 3 only adds an error kind, so a host of
+    // version 2 is still understood in full.
+    SUPPORTED_PROTOCOL_VERSIONS: Object.freeze([2, 3]),
 
     // Storage key + helpers for the per-host remembered store (defined
     // above).
