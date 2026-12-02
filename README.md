@@ -127,6 +127,11 @@ permissions, so installing it grants no access to any site.
 * **The grant ends** when the tab navigates to another origin or
   closes; Firefox ends it on any navigation that loads a new
   document. After that, reopen the popup on the new page.
+* **Turning on passkeys** grants access to every secure website, which
+  the browser asks you to confirm. The extension then runs two small
+  scripts on every such page: one in the page that passes its passkey
+  requests on, and one that carries them to the extension. Neither
+  reads or changes the page otherwise. See *Passkeys* above.
 
 Browsers do not let extensions run on some pages at all, such as
 their own settings pages and add-on stores; the popup says so when you
@@ -207,6 +212,57 @@ supported: its extensions use a different native-messaging model — an
 app-bundled handler built with Xcode rather than a standalone host binary the
 manifest points at.
 
+## Passkeys
+
+The extension can answer a website's request for a passkey with a
+passkey stored in pasejo, and save new passkeys there. It needs a pasejo
+release whose browser host offers passkeys; the options page says so when
+the installed one does not. Passkeys are off until you turn them on.
+
+**Turning them on.** Open the extension's options (the browser's
+extension menu → *Options* or *Preferences*) and tick *Offer passkeys from
+pasejo on websites*. The browser asks for access to every secure website
+(`https://` and `http://localhost`), because a small script has to run on
+each page before the page's own scripts to see its passkey requests.
+Untick the box, or revoke the site access in the browser's extension
+settings, to turn passkeys off again; the scripts are removed with the
+grant.
+
+**Signing in.** When a page asks for a passkey, the extension asks every
+store for passkeys of that website. If none holds one, the request goes on
+to the browser as if pasejo were not installed. Otherwise a pasejo window
+opens and lists the passkeys by account, name and store, with no key
+material. Picking one makes the host decrypt the store again, check the
+passkey still matches the page, sign, and record the sign-in in its release
+log; the page receives the signature and never the private key. A passkey
+whose login of the same name carries `pasejo-confirm` asks once more in the
+window, and `pasejo-fill: never` keeps it out of the list.
+
+**Saving a passkey.** When a page creates a passkey, the window asks for
+the store and the name to save it under; the name defaults to the website's
+domain. A login of the same name lends the passkey its `pasejo-fill` and
+`pasejo-confirm` settings. A store that more than one person reads refuses
+passkeys unless its passkey setting allows them (`pasejo passkey setting`).
+
+**Passing a request on.** *Use another authenticator* hands the request to
+the browser, which offers its own passkeys and security keys. *Cancel*, or
+closing the window, rejects the request. The extension also passes on,
+without opening a window:
+
+* requests from frames inside a page, and pages on other than secure
+  origins;
+* passkey suggestions in a page's autofill (conditional mediation);
+* requests that require user verification, since the desktop host cannot
+  verify who you are and signs without the user-verified flag, which such
+  a website refuses;
+* registrations for security keys only (`cross-platform`) or without the
+  ES256 algorithm, the one pasejo creates;
+* every request while the host does not offer passkeys.
+
+Each passkey request from a page decrypts the lookup data of every store
+once, so an identity on a security key may ask for a touch before the
+window opens, once per store, as the popup's search does.
+
 ## OTPs
 
 If the matching secret has a TOTP entry under the same name and one of
@@ -258,7 +314,11 @@ merges the results.
   UI inside web pages, which a page could overlay (see
   [SECURITY.md](SECURITY.md)).
 * **No save-new-credential flow.** Read-only for now — adding a new
-  secret still goes through the CLI.
+  secret still goes through the CLI. Passkeys are the exception: a
+  website's registration saves a new passkey in the store you pick.
+* **No passkey suggestions in fields.** Pages that offer passkeys in
+  their autofill (conditional mediation) get the browser's own
+  suggestions; pasejo answers only requests a page makes with a button.
 
 ## Verifying a release
 
@@ -377,9 +437,8 @@ The unit suite lives under `tests/`. It uses
 [Vitest](https://vitest.dev) on top of
 [`happy-dom`](https://github.com/capricorn86/happy-dom) for the
 DOM-touching files (popup, content script) and a stubbed WebExtensions
-API for the background script. All four source files
-(`protocol.js`, `background.js`, `popup/popup.js`, `content/fill.js`)
-are loaded as classic scripts via `vm.compileFunction` so the same
+API for the background script. Every source file under `src/` is
+loaded as a classic script via `vm.compileFunction` so the same
 files the extension ships are the files under test. The mock
 WebExtensions `i18n.getMessage` is backed by the real
 `_locales/en/messages.json`, so popup assertions see the exact strings
@@ -434,6 +493,17 @@ permissions. That substitution means the suite does **not** cover the
 reachable, and that cross-origin frames stay out of reach under
 `activeTab` alone. The manual checklist below covers those. Firefox is not
 covered by the suite either.
+
+`e2e/passkeys.e2e.js` covers passkeys on an `https://example.com` page
+served the same way. The test copy's host permissions include the
+secure-origin grant the options page asks for, which a test cannot give
+because `permissions.request` needs a user gesture as well. Two tests run
+against every host: a sign-in no store answers and a registration without
+ES256 reach Chromium's virtual authenticator, which the test adds over
+CDP. A third registers a passkey through the pasejo window, signs in with
+it and verifies the signature with the registered public key; it skips
+itself when the host's `list_stores` reply does not announce `passkeys`,
+as released hosts before passkeys do not.
 
 The `Browser e2e` job of `Verify` downloads a released `pasejo` binary (the
 latest release, or the tag in the `PASEJO_HOST_VERSION` repository
@@ -657,6 +727,23 @@ or to `pasejo browser host`.
   Expect *A pasejo pull hook failed before the store could be read.*
   (`hook_failed`).
 
+**Passkeys (both browsers, with a host that offers passkeys):**
+
+* Tick *Offer passkeys from pasejo on websites* in the options. Expect
+  the browser to ask for access to all websites; declining leaves the
+  box unticked.
+* Register at a WebAuthn test site (for example webauthn.io). Expect
+  the pasejo window, the store choice, and a passkey in the store
+  (`pasejo passkey list`).
+* Sign in there. Expect the window to list the passkey, the sign-in to
+  succeed, and `pasejo browser log` to show the passkey release.
+* Sign in on a site no store has a passkey for. Expect the browser's own
+  passkey dialog and no pasejo window.
+* Click *Use another authenticator* in the window. Expect the browser's
+  own dialog; *Cancel* or closing the window makes the site report a
+  cancelled request.
+* Untick the option. Expect sites to get the browser's own dialog only.
+
 If any step fails or produces an unexpected error kind, capture the
 browser's devtools console for the popup AND the background page
 before reporting — those are the only two places a JS-side error
@@ -669,7 +756,12 @@ src/                 Source files served verbatim from the extension
   background.js      Service-worker / event-page driver for the native host
   popup/             Toolbar popup: query, results list, fill action
   content/fill.js    Content script that fills username + password + OTP
+  content/webauthn-page.js   Page-world script that passes passkey requests on
+  content/webauthn-relay.js  Content script that carries them to the background
+  passkey/           Window in which the user answers a passkey request
+  options/           Options page that turns passkeys on and off
   protocol.js        Shared protocol constants + i18n / storage helpers
+  passkeys.js        Passkey request checks and client data
   _locales/          Per-language messages.json (en is default_locale)
 manifests/           Per-browser manifest.json files
 icons/               Toolbar icons; edit pasejo.svg, then run make-icons.sh

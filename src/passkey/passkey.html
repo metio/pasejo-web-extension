@@ -1,0 +1,47 @@
+<!--
+SPDX-FileCopyrightText: The pasejo Authors
+SPDX-License-Identifier: 0BSD
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>pasejo</title>
+    <link rel="stylesheet" href="../popup/popup.css" />
+    <link rel="stylesheet" href="passkey.css" />
+  </head>
+  <body>
+    <header class="header">
+      <span class="title">pasejo</span>
+      <span id="origin" class="domain"></span>
+    </header>
+
+    <h1 id="heading" class="heading"></h1>
+    <p id="account" class="account" hidden></p>
+
+    <section id="warning" class="warning" role="alert" hidden></section>
+
+    <ul id="passkeys" class="results" hidden></ul>
+
+    <form id="create" class="create" hidden>
+      <label for="store" data-i18n="storeLabel">Store</label>
+      <select id="store"></select>
+      <label for="name" data-i18n="passkeyNameLabel">Name</label>
+      <input id="name" type="text" required spellcheck="false" autocomplete="off" />
+      <button id="save" type="submit" data-i18n="passkeySaveButton">Save passkey</button>
+    </form>
+
+    <section id="status" class="status" role="status" aria-live="polite"></section>
+
+    <footer class="actions">
+      <button id="fallback" type="button" data-i18n="passkeyFallbackButton">
+        Use another authenticator
+      </button>
+      <button id="cancel" type="button" data-i18n="cancelButton">Cancel</button>
+    </footer>
+
+    <script src="../protocol.js"></script>
+    <script src="../passkeys.js"></script>
+    <script src="passkey.js"></script>
+  </body>
+</html>

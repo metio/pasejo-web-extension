@@ -1,0 +1,37 @@
+/*
+ * SPDX-FileCopyrightText: The pasejo Authors
+ * SPDX-License-Identifier: 0BSD
+ */
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  padding: 12px 16px;
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  background: Canvas;
+  color: CanvasText;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.help,
+.status {
+  color: GrayText;
+}
+
+.status.error {
+  color: color-mix(in srgb, red 70%, CanvasText 30%);
+}

@@ -1,0 +1,28 @@
+<!--
+SPDX-FileCopyrightText: The pasejo Authors
+SPDX-License-Identifier: 0BSD
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>pasejo</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <h1 data-i18n="optionsPasskeysHeading">Passkeys</h1>
+    <label class="toggle">
+      <input id="passkeys" type="checkbox" />
+      <span data-i18n="optionsPasskeysLabel">Offer passkeys from pasejo on websites</span>
+    </label>
+    <p class="help" data-i18n="optionsPasskeysHelp">
+      Websites that ask for a passkey open a pasejo window. Turning this on lets the extension run a
+      small script on every secure website.
+    </p>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <script src="../protocol.js"></script>
+    <script src="../passkeys.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

@@ -338,5 +338,159 @@
     "message": "In attesa che pasejo decifri $NAME$. Se la tua identità è su una chiave di sicurezza, toccala ora.",
     "description": "Shown when releasing a credential takes longer than a second, usually because the host waits for a security-key touch.",
     "placeholders": { "name": { "content": "$1" } }
+  },
+  "passkeyNameLabel": {
+    "message": "Nome",
+    "description": "Label of the name field when saving a new passkey."
+  },
+  "passkeySaveButton": {
+    "message": "Salva passkey",
+    "description": "Button that creates the passkey in the picked store."
+  },
+  "passkeyFallbackButton": {
+    "message": "Usa un altro autenticatore",
+    "description": "Button that hands a website's passkey request to the browser's own authenticator."
+  },
+  "passkeyWaiting": {
+    "message": "In attesa di pasejo. Se la tua identità è su una chiave di sicurezza, toccala ora.",
+    "description": "Shown while the host signs with or creates a passkey."
+  },
+  "passkeyConfirmPrompt": {
+    "message": "Accedere a $RP$ con $NAME$? Questo accesso chiede conferma ogni volta.",
+    "description": "Prompt on a passkey row whose login asks to be confirmed before every use.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "rp": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyConfirmButton": {
+    "message": "Accedi ora",
+    "description": "Button that confirms signing in with a passkey whose login asks to be confirmed."
+  },
+  "passkeyRowAriaLabel": {
+    "message": "Accedi come $NAME$",
+    "description": "Accessible name of a passkey row.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInHeading": {
+    "message": "Accedi a $RP$ con una passkey",
+    "description": "Heading of the passkey window for a sign-in.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "warningPasskeyLookalike": {
+    "message": "Attenzione: non hai passkey per $RP$, ma assomiglia a $LOOKALIKES$, per cui ne hai una. Controlla la barra degli indirizzi prima di continuare.",
+    "description": "Warning shown when no passkey matches the site but its domain resembles relying parties the stores hold passkeys for.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      },
+      "lookalikes": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyNoneFound": {
+    "message": "Nessuna passkey per $RP$ in pasejo.",
+    "description": "Status when no store holds a passkey for the site.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyPick": {
+    "message": "Scegli la passkey con cui accedere.",
+    "description": "Status asking the user to pick a passkey."
+  },
+  "passkeyCreateHeading": {
+    "message": "Salva una passkey per $RP$",
+    "description": "Heading of the passkey window for a registration.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAccount": {
+    "message": "Account: $USER$",
+    "description": "The account a new passkey is for, as the website names it.",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyCreateHint": {
+    "message": "pasejo crea la passkey nell'archivio scelto. Un accesso con lo stesso nome le presta le sue impostazioni di compilazione e conferma.",
+    "description": "Explains where a new passkey goes."
+  },
+  "passkeyNameMissing": {
+    "message": "Dai un nome alla passkey.",
+    "description": "Shown when the user tries to save a passkey without a name."
+  },
+  "passkeyRequestGone": {
+    "message": "Questa richiesta di passkey è terminata. Chiudi questa finestra.",
+    "description": "Shown when the passkey window opens for a request that has already ended."
+  },
+  "errorPasskeyOriginMismatch": {
+    "message": "pasejo non usa le passkey di questo sito su questa pagina.",
+    "description": "Host error origin_mismatch."
+  },
+  "errorPasskeyAlgorithmUnsupported": {
+    "message": "Il sito non accetta nessun tipo di chiave creato da pasejo (ES256).",
+    "description": "Host error algorithm_unsupported."
+  },
+  "errorPasskeyCredentialExcluded": {
+    "message": "Il sito conosce già una tua passkey di questo archivio.",
+    "description": "Host error credential_excluded."
+  },
+  "errorPasskeyExists": {
+    "message": "L'archivio contiene già una passkey con questo nome. Scegli un altro nome.",
+    "description": "Host error passkey_exists."
+  },
+  "errorPasskeysRefused": {
+    "message": "L'archivio rifiuta le passkey: lo legge più di una persona oppure la sua impostazione le vieta. Scegli un altro archivio.",
+    "description": "Host error passkeys_refused."
+  },
+  "errorReleaseLogFailed": {
+    "message": "pasejo non ha potuto registrare il rilascio nel suo registro dei rilasci, quindi non ha rilasciato nulla.",
+    "description": "Host error release_log_failed: the host could not record a release and withheld it."
+  },
+  "optionsPasskeysHeading": {
+    "message": "Passkey",
+    "description": "Heading of the passkey section on the options page."
+  },
+  "optionsPasskeysLabel": {
+    "message": "Offri le passkey di pasejo sui siti web",
+    "description": "Checkbox that turns passkeys on websites on and off."
+  },
+  "optionsPasskeysHelp": {
+    "message": "Quando un sito chiede una passkey, pasejo apre una finestra in cui scegli una delle tue o ne salvi una nuova. Serve l'accesso a tutti i siti sicuri, perché un piccolo script deve girare su ogni pagina prima degli script della pagina. Lo script passa solo le richieste di passkey a pasejo.",
+    "description": "Explains what turning passkeys on grants."
+  },
+  "optionsPasskeysFailed": {
+    "message": "Impossibile modificare l'autorizzazione: $ERROR$",
+    "description": "Shown when the browser refused to change the permission passkeys need.",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsPasskeysUnsupported": {
+    "message": "Il pasejo installato non offre passkey. Aggiorna pasejo per usarle.",
+    "description": "Shown when the installed pasejo host does not offer passkeys."
   }
 }

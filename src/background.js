@@ -2,18 +2,19 @@
 // SPDX-License-Identifier: 0BSD
 
 // Chromium service workers do not load classic scripts from the
-// manifest, so we pull the shared protocol module in explicitly. Firefox
-// event pages list both files in `background.scripts` and `importScripts`
-// is not defined there — fall back silently in that case.
+// manifest, so we pull the shared modules in explicitly. Firefox event
+// pages list every file in `background.scripts` and `importScripts` is
+// not defined there — fall back silently in that case.
 try {
   if (typeof importScripts === "function") {
-    importScripts("protocol.js");
+    importScripts("protocol.js", "passkeys.js");
   }
 } catch (_) {
   // Firefox event page: protocol.js was loaded by the manifest already.
 }
 
 const { NATIVE_HOST, ACTION, api } = globalThis.PASEJO;
+const PASSKEYS = globalThis.PASEJO_PASSKEYS;
 
 // Upper bound on how long we wait for a single host response before
 // giving up. The host's slowest legitimate path is a pull hook that
@@ -108,6 +109,9 @@ const ACTION_VALIDATORS = {
     ) {
       throw new Error("`protocol_version` is not a number");
     }
+    if (response.features !== undefined && !isStringArray(response.features)) {
+      throw new Error("`features` is not an array of strings");
+    }
     if (response.stores !== undefined && !Array.isArray(response.stores)) {
       throw new Error("`stores` is not an array");
     }
@@ -148,7 +152,76 @@ const ACTION_VALIDATORS = {
       throw new Error("`credential.otp` is not a string");
     }
   },
+  [ACTION.PasskeyQuery](response) {
+    if (!Array.isArray(response.passkeys)) {
+      throw new Error("`passkeys` is not an array");
+    }
+    for (const passkey of response.passkeys) {
+      requireFields(passkey, "passkeys[]", PASSKEY_MATCH_FIELDS);
+      if (typeof passkey.confirm !== "boolean") {
+        throw new Error("`passkeys[].confirm` is not a boolean");
+      }
+    }
+    if (response.lookalikes !== undefined && !isStringArray(response.lookalikes)) {
+      throw new Error("`lookalikes` is not an array of strings");
+    }
+  },
+  // The binary values go to the page as they are, so they must be
+  // base64url the page script can decode.
+  [ACTION.PasskeyGet](response) {
+    requireFields(response.assertion, "assertion", ["name", "store"]);
+    requireBase64Url(response.assertion, "assertion", [
+      "credential_id",
+      "authenticator_data",
+      "signature",
+      "user_handle",
+    ]);
+  },
+  [ACTION.PasskeyCreate](response) {
+    requireFields(response.registration, "registration", ["name", "store"]);
+    requireBase64Url(response.registration, "registration", [
+      "credential_id",
+      "attestation_object",
+      "authenticator_data",
+      "public_key",
+    ]);
+    if (!Number.isInteger(response.registration.public_key_algorithm)) {
+      throw new Error("`registration.public_key_algorithm` is not an integer");
+    }
+  },
 };
+
+const PASSKEY_MATCH_FIELDS = Object.freeze([
+  "name",
+  "store",
+  "rp_id",
+  "user_name",
+  "credential_id",
+]);
+
+function isStringArray(value) {
+  return Array.isArray(value) && value.every((v) => typeof v === "string");
+}
+
+// Throws unless `value` is an object whose `fields` are all strings.
+function requireFields(value, label, fields) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`\`${label}\` is not an object`);
+  }
+  for (const field of fields) {
+    if (typeof value[field] !== "string") {
+      throw new Error(`\`${label}.${field}\` is not a string`);
+    }
+  }
+}
+
+function requireBase64Url(value, label, fields) {
+  for (const field of fields) {
+    if (PASSKEYS.fromBase64Url(value[field]) === null) {
+      throw new Error(`\`${label}.${field}\` is not base64url`);
+    }
+  }
+}
 
 // Enforces the per-action response schema at the IPC boundary so the
 // popup never has to defend against a host that returns the right
@@ -480,7 +553,7 @@ function streamNativeBatch(streamPort, requests) {
 // host's reply. Returning a Promise from the listener tells Firefox to
 // keep the channel open; for Chromium we additionally return `true` so
 // `sendResponse` stays usable until we call it.
-api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") {
     sendResponse({ ok: false, error: "invalid message" });
     return false;
@@ -513,6 +586,15 @@ api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     case "list_stores": {
       sendNativeRequest({ action: ACTION.ListStores })
         .then((response) => sendResponse({ ok: true, response }))
+        .catch((err) => sendResponse({ ok: false, error: err.message }));
+      return true;
+    }
+    case "passkey_pending":
+    case "passkey_choose":
+    case "passkey_save":
+    case "passkey_dismiss": {
+      handlePasskeyWindowMessage(message, sender)
+        .then(sendResponse)
         .catch((err) => sendResponse({ ok: false, error: err.message }));
       return true;
     }
@@ -570,3 +652,365 @@ api.runtime.onConnect.addListener((streamPort) => {
     streamNativeBatch(streamPort, requests);
   });
 });
+
+// Passkeys. A page's `navigator.credentials.get` or `create` reaches the
+// background through the relay content script, one port per request
+// (see content/webauthn-relay.js). The background decides whether pasejo
+// answers it; when it does, it opens the passkey window, where the user
+// picks a passkey or a store, and answers the page with the credential
+// the host signed or created. Every other outcome hands the request back
+// to the page, which passes it to the browser's own authenticator
+// (`{decline: true}`), or rejects it (`{error: <DOMException name>}`).
+// The private key never leaves the host: the page receives what
+// `PublicKeyCredential` carries and nothing else.
+
+const PASSKEY_WINDOW_PATH = "passkey/passkey.html";
+const PASSKEY_WINDOW_SIZE = Object.freeze({ width: 440, height: 600 });
+
+// Requests whose window is open, by the id in the window's URL fragment.
+// The id is the window's only handle on its request, so it is random.
+const passkeyRequests = new Map();
+
+api.runtime.onConnect.addListener((port) => {
+  if (port.name === PASSKEYS.PORT_NAME) {
+    servePasskeyPort(port);
+  }
+});
+
+function servePasskeyPort(port) {
+  const entry = {
+    id: crypto.randomUUID(),
+    port,
+    request: null,
+    clientData: "",
+    stores: [],
+    passkeys: [],
+    lookalikes: [],
+    windowId: null,
+    busy: false,
+    settled: false,
+  };
+  let started = false;
+  port.onMessage.addListener((message) => {
+    // The relay keeps the port alive with `keepalive` messages, which
+    // reset Chromium's service-worker idle timer by arriving.
+    if (started || message?.type !== "request") {
+      return;
+    }
+    started = true;
+    startPasskeyRequest(entry, message.kind, message.options).catch(() =>
+      answerPage(entry, { decline: true }),
+    );
+  });
+  // The page aborted the request, navigated away or closed.
+  port.onDisconnect.addListener(() => finishPasskeyRequest(entry));
+}
+
+// Answers the page once; the relay disconnects after the answer.
+function answerPage(entry, reply) {
+  if (entry.settled) {
+    return;
+  }
+  try {
+    entry.port.postMessage(reply);
+  } catch (_) {
+    // The page is gone already.
+  }
+  finishPasskeyRequest(entry);
+}
+
+function finishPasskeyRequest(entry) {
+  if (entry.settled) {
+    return;
+  }
+  entry.settled = true;
+  passkeyRequests.delete(entry.id);
+  closePasskeyWindow(entry.windowId);
+}
+
+function closePasskeyWindow(windowId) {
+  if (windowId !== null) {
+    api.windows.remove(windowId).catch(() => {
+      // Closed by the user already.
+    });
+  }
+}
+
+// Declines unless the request passes `examine` and the host serves
+// passkeys. A sign-in is declined, without a window, when no store holds
+// a passkey for it and none resembles the page; a registration always
+// opens the window, where the user picks the store or passes the request
+// on.
+async function startPasskeyRequest(entry, kind, options) {
+  const request = PASSKEYS.examine(kind, options, entry.port.sender);
+  if (request.decline) {
+    answerPage(entry, { decline: true });
+    return;
+  }
+  const listing = await sendNativeRequest({ action: ACTION.ListStores });
+  const stores = PASSKEYS.storeNames(listing);
+  if (!PASSKEYS.supportsPasskeys(listing) || stores.length === 0) {
+    answerPage(entry, { decline: true });
+    return;
+  }
+  entry.request = request;
+  entry.stores = stores;
+  entry.clientData = PASSKEYS.clientDataJSON(
+    `webauthn.${request.kind}`,
+    request.challenge,
+    request.origin,
+  );
+  if (request.kind === "get") {
+    const replies = await Promise.all(
+      stores.map((store) =>
+        sendNativeRequest({
+          action: ACTION.PasskeyQuery,
+          origin: request.origin,
+          rp_id: request.rpId,
+          store,
+          allow_credentials: request.allowCredentials,
+        }).catch(() => ({})),
+      ),
+    );
+    entry.passkeys = replies.flatMap((reply) => reply.passkeys ?? []);
+    entry.lookalikes = [
+      ...new Set(replies.flatMap((reply) => reply.lookalikes ?? [])),
+    ].sort();
+    if (entry.passkeys.length === 0 && entry.lookalikes.length === 0) {
+      answerPage(entry, { decline: true });
+      return;
+    }
+  }
+  if (entry.settled) {
+    return;
+  }
+  passkeyRequests.set(entry.id, entry);
+  const created = await api.windows.create({
+    url: api.runtime.getURL(`${PASSKEY_WINDOW_PATH}#${entry.id}`),
+    type: "popup",
+    ...PASSKEY_WINDOW_SIZE,
+  });
+  if (entry.settled) {
+    closePasskeyWindow(created.id);
+    return;
+  }
+  entry.windowId = created.id;
+}
+
+// Closing the window rejects the request as a cancelled one.
+api.windows.onRemoved.addListener((windowId) => {
+  for (const entry of passkeyRequests.values()) {
+    if (entry.windowId === windowId) {
+      entry.windowId = null;
+      answerPage(entry, { error: "NotAllowedError" });
+    }
+  }
+});
+
+function isPasskeyWindow(sender) {
+  return (
+    sender?.id === api.runtime.id &&
+    typeof sender.url === "string" &&
+    sender.url.startsWith(api.runtime.getURL(PASSKEY_WINDOW_PATH))
+  );
+}
+
+async function handlePasskeyWindowMessage(message, sender) {
+  const entry = passkeyRequests.get(message.id);
+  if (!entry || !isPasskeyWindow(sender)) {
+    return { ok: false, error: "unknown passkey request" };
+  }
+  switch (message.type) {
+    case "passkey_pending":
+      return { ok: true, pending: describePasskeyRequest(entry) };
+    case "passkey_dismiss":
+      answerPage(
+        entry,
+        message.fallback === true
+          ? { decline: true }
+          : { error: "NotAllowedError" },
+      );
+      return { ok: true, done: true };
+    case "passkey_choose":
+      return runExclusively(entry, () => signInWithPasskey(entry, message));
+    default:
+      return runExclusively(entry, () => savePasskey(entry, message));
+  }
+}
+
+// What the window shows. Metadata only, as the host's query answered it.
+function describePasskeyRequest(entry) {
+  const { kind, origin, rpId, rpName, userName, userDisplayName } =
+    entry.request;
+  return {
+    kind,
+    origin,
+    rpId,
+    rpName: rpName ?? "",
+    userName: userName ?? "",
+    userDisplayName: userDisplayName ?? "",
+    stores: entry.stores,
+    passkeys: entry.passkeys,
+    lookalikes: entry.lookalikes,
+  };
+}
+
+// One host round-trip per request at a time, so a double click cannot
+// sign twice or create two passkeys.
+async function runExclusively(entry, task) {
+  if (entry.busy) {
+    return { ok: false, error: "busy" };
+  }
+  entry.busy = true;
+  try {
+    return await task();
+  } finally {
+    entry.busy = false;
+  }
+}
+
+function clientDataBase64(entry) {
+  return PASSKEYS.toBase64Url(new TextEncoder().encode(entry.clientData));
+}
+
+// Signs with a passkey the query offered for this request, and only with
+// one: the window cannot name another. A host error goes back to the
+// window, which shows it and lets the user pick again.
+async function signInWithPasskey(entry, { store, name }) {
+  const offered = entry.passkeys.some(
+    (passkey) => passkey.store === store && passkey.name === name,
+  );
+  if (entry.request.kind !== "get" || !offered) {
+    return { ok: false, error: "passkey was not offered" };
+  }
+  const hash = await PASSKEYS.sha256(entry.clientData);
+  const response = await sendNativeRequest({
+    action: ACTION.PasskeyGet,
+    store,
+    name,
+    origin: entry.request.origin,
+    rp_id: entry.request.rpId,
+    client_data_hash: PASSKEYS.toBase64Url(hash),
+  });
+  if (!response.assertion) {
+    return { ok: true, response };
+  }
+  const assertion = response.assertion;
+  answerPage(entry, {
+    credential: {
+      kind: "get",
+      id: assertion.credential_id,
+      clientDataJSON: clientDataBase64(entry),
+      authenticatorData: assertion.authenticator_data,
+      signature: assertion.signature,
+      userHandle: assertion.user_handle,
+    },
+  });
+  return { ok: true, done: true };
+}
+
+// Creates a passkey in a store the host listed. A credential the
+// relying party excluded rejects the request, as WebAuthn asks
+// (L3 §6.3.2, step 3); other host errors go back to the window.
+async function savePasskey(entry, { store, name }) {
+  const request = entry.request;
+  if (
+    request.kind !== "create" ||
+    !entry.stores.includes(store) ||
+    typeof name !== "string" ||
+    name.trim() === ""
+  ) {
+    return { ok: false, error: "invalid passkey registration" };
+  }
+  const response = await sendNativeRequest({
+    action: ACTION.PasskeyCreate,
+    store,
+    name,
+    origin: request.origin,
+    rp_id: request.rpId,
+    user_handle: request.userHandle,
+    user_name: request.userName,
+    user_display_name: request.userDisplayName,
+    algorithms: request.algorithms,
+    exclude_credentials: request.excludeCredentials,
+  });
+  if (response.error === "credential_excluded") {
+    answerPage(entry, { error: "InvalidStateError" });
+    return { ok: true, done: true };
+  }
+  if (!response.registration) {
+    return { ok: true, response };
+  }
+  const registration = response.registration;
+  answerPage(entry, {
+    credential: {
+      kind: "create",
+      id: registration.credential_id,
+      clientDataJSON: clientDataBase64(entry),
+      attestationObject: registration.attestation_object,
+      authenticatorData: registration.authenticator_data,
+      publicKey: registration.public_key,
+      publicKeyAlgorithm: registration.public_key_algorithm,
+      credProps: request.credProps,
+    },
+  });
+  return { ok: true, done: true };
+}
+
+// The page script and the relay run on secure pages only while the user
+// has granted `PASSKEY_ORIGINS` from the options page; without that grant
+// the extension holds no access to any site and WebAuthn stays the
+// browser's alone. The registration follows the grant on every start of
+// the background and on every change of the grant.
+const PASSKEY_SCRIPTS = Object.freeze([
+  {
+    id: PASSKEYS.SCRIPT_IDS.page,
+    js: ["content/webauthn-page.js"],
+    matches: [...PASSKEYS.PASSKEY_ORIGINS],
+    runAt: "document_start",
+    world: "MAIN",
+    allFrames: false,
+  },
+  {
+    id: PASSKEYS.SCRIPT_IDS.relay,
+    js: ["content/webauthn-relay.js"],
+    matches: [...PASSKEYS.PASSKEY_ORIGINS],
+    runAt: "document_start",
+    world: "ISOLATED",
+    allFrames: false,
+  },
+]);
+
+async function syncPasskeyScripts() {
+  const granted = await api.permissions.contains({
+    origins: [...PASSKEYS.PASSKEY_ORIGINS],
+  });
+  const ids = PASSKEY_SCRIPTS.map((script) => script.id);
+  const registered = await api.scripting.getRegisteredContentScripts({ ids });
+  const complete = registered.length === ids.length;
+  if (registered.length > 0 && !(granted && complete)) {
+    await api.scripting.unregisterContentScripts({
+      ids: registered.map((script) => script.id),
+    });
+  }
+  if (granted && !complete) {
+    await api.scripting.registerContentScripts(
+      PASSKEY_SCRIPTS.map((script) => ({ ...script })),
+    );
+  }
+}
+
+// Serialized, so a grant and a revocation in quick succession cannot
+// interleave their registration calls.
+let passkeySync = Promise.resolve();
+
+function schedulePasskeySync() {
+  passkeySync = passkeySync.then(syncPasskeyScripts).catch((err) => {
+    console.warn("pasejo: could not update the passkey scripts:", err);
+  });
+  return passkeySync;
+}
+
+api.permissions.onAdded.addListener(schedulePasskeySync);
+api.permissions.onRemoved.addListener(schedulePasskeySync);
+schedulePasskeySync();

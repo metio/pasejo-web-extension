@@ -9,6 +9,7 @@ const {
   coerceHostStoreMap,
   api,
   t,
+  localize,
 } = globalThis.PASEJO;
 
 const elements = {
@@ -1752,22 +1753,7 @@ elements.refresh.addEventListener("click", async () => {
   }
 });
 
-// Replace the static UI text carried in `data-i18n*` attributes with the
-// localized copy. WebExtensions only substitute `__MSG_*__` tokens in the
-// manifest and CSS, never in HTML, so the popup's chrome is localized here
-// on load. Runs synchronously before `main` so the first paint is already
-// in the user's language.
-function localizeStaticDom(root = document) {
-  for (const el of root.querySelectorAll("[data-i18n]")) {
-    el.textContent = t(el.dataset.i18n);
-  }
-  for (const el of root.querySelectorAll("[data-i18n-title]")) {
-    el.title = t(el.dataset.i18nTitle);
-  }
-  for (const el of root.querySelectorAll("[data-i18n-aria-label]")) {
-    el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
-  }
-}
-
-localizeStaticDom();
+// Localized before `main` so the first paint is already in the user's
+// language.
+localize(document);
 main();

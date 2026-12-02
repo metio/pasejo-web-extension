@@ -300,7 +300,7 @@ describe("popup.js", () => {
   });
 
   describe("static UI localization", () => {
-    // `localizeStaticDom` runs on load and resolves every `data-i18n*`
+    // `localize` runs on load and resolves every `data-i18n*`
     // attribute through `i18n.getMessage`. The mock returns the real
     // English catalog, so the visible chrome ends up in the user's
     // language (English here) and the call proves the seam was used.

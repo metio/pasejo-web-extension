@@ -218,6 +218,7 @@ export function createHarness(initial) {
   });
 
   loadClassicScript("src/protocol.js");
+  loadClassicScript("src/passkeys.js");
   loadClassicScript("src/background.js");
 
   // The document of `frameId` goes away, and with it the fill script and

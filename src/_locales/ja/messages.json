@@ -338,5 +338,159 @@
     "message": "pasejo が $NAME$ を復号するのを待っています。アイデンティティがセキュリティキー上にある場合は、今キーに触れてください。",
     "description": "Shown when releasing a credential takes longer than a second, usually because the host waits for a security-key touch.",
     "placeholders": { "name": { "content": "$1" } }
+  },
+  "passkeyNameLabel": {
+    "message": "名前",
+    "description": "Label of the name field when saving a new passkey."
+  },
+  "passkeySaveButton": {
+    "message": "パスキーを保存",
+    "description": "Button that creates the passkey in the picked store."
+  },
+  "passkeyFallbackButton": {
+    "message": "別の認証器を使う",
+    "description": "Button that hands a website's passkey request to the browser's own authenticator."
+  },
+  "passkeyWaiting": {
+    "message": "pasejo を待っています。ID がセキュリティキーにある場合は、今タッチしてください。",
+    "description": "Shown while the host signs with or creates a passkey."
+  },
+  "passkeyConfirmPrompt": {
+    "message": "$NAME$ で $RP$ にサインインしますか？このログインは毎回確認を求めます。",
+    "description": "Prompt on a passkey row whose login asks to be confirmed before every use.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "rp": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyConfirmButton": {
+    "message": "今すぐサインイン",
+    "description": "Button that confirms signing in with a passkey whose login asks to be confirmed."
+  },
+  "passkeyRowAriaLabel": {
+    "message": "$NAME$ としてサインイン",
+    "description": "Accessible name of a passkey row.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInHeading": {
+    "message": "パスキーで $RP$ にサインイン",
+    "description": "Heading of the passkey window for a sign-in.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "warningPasskeyLookalike": {
+    "message": "注意：$RP$ のパスキーはありませんが、パスキーのある $LOOKALIKES$ に似ています。続ける前にアドレスバーを確認してください。",
+    "description": "Warning shown when no passkey matches the site but its domain resembles relying parties the stores hold passkeys for.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      },
+      "lookalikes": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyNoneFound": {
+    "message": "pasejo に $RP$ のパスキーはありません。",
+    "description": "Status when no store holds a passkey for the site.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyPick": {
+    "message": "サインインに使うパスキーを選んでください。",
+    "description": "Status asking the user to pick a passkey."
+  },
+  "passkeyCreateHeading": {
+    "message": "$RP$ のパスキーを保存",
+    "description": "Heading of the passkey window for a registration.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAccount": {
+    "message": "アカウント：$USER$",
+    "description": "The account a new passkey is for, as the website names it.",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyCreateHint": {
+    "message": "pasejo は選んだストアにパスキーを作成します。同じ名前のログインがあれば、その入力と確認の設定が適用されます。",
+    "description": "Explains where a new passkey goes."
+  },
+  "passkeyNameMissing": {
+    "message": "パスキーに名前を付けてください。",
+    "description": "Shown when the user tries to save a passkey without a name."
+  },
+  "passkeyRequestGone": {
+    "message": "このパスキーのリクエストは終了しました。このウィンドウを閉じてください。",
+    "description": "Shown when the passkey window opens for a request that has already ended."
+  },
+  "errorPasskeyOriginMismatch": {
+    "message": "pasejo はこのページでこのサイトのパスキーを使いません。",
+    "description": "Host error origin_mismatch."
+  },
+  "errorPasskeyAlgorithmUnsupported": {
+    "message": "このサイトは pasejo が作成する鍵の種類（ES256）を受け付けません。",
+    "description": "Host error algorithm_unsupported."
+  },
+  "errorPasskeyCredentialExcluded": {
+    "message": "このサイトはすでにこのストアのあなたのパスキーを知っています。",
+    "description": "Host error credential_excluded."
+  },
+  "errorPasskeyExists": {
+    "message": "このストアにはすでにこの名前のパスキーがあります。別の名前を選んでください。",
+    "description": "Host error passkey_exists."
+  },
+  "errorPasskeysRefused": {
+    "message": "このストアはパスキーを拒否します。複数の人が読むストアか、パスキー設定で禁止されています。別のストアを選んでください。",
+    "description": "Host error passkeys_refused."
+  },
+  "errorReleaseLogFailed": {
+    "message": "pasejo はリリースをリリースログに記録できなかったため、何もリリースしませんでした。",
+    "description": "Host error release_log_failed: the host could not record a release and withheld it."
+  },
+  "optionsPasskeysHeading": {
+    "message": "パスキー",
+    "description": "Heading of the passkey section on the options page."
+  },
+  "optionsPasskeysLabel": {
+    "message": "ウェブサイトで pasejo のパスキーを提案する",
+    "description": "Checkbox that turns passkeys on websites on and off."
+  },
+  "optionsPasskeysHelp": {
+    "message": "ウェブサイトがパスキーを求めると、pasejo はウィンドウを開き、あなたのパスキーを選ぶか新しく保存できます。各ページでページ自身のスクリプトより先に小さなスクリプトを実行する必要があるため、すべての安全なウェブサイトへのアクセスが必要です。このスクリプトはパスキーのリクエストを pasejo に渡すだけです。",
+    "description": "Explains what turning passkeys on grants."
+  },
+  "optionsPasskeysFailed": {
+    "message": "権限を変更できませんでした：$ERROR$",
+    "description": "Shown when the browser refused to change the permission passkeys need.",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsPasskeysUnsupported": {
+    "message": "インストールされている pasejo はパスキーに対応していません。使うには pasejo を更新してください。",
+    "description": "Shown when the installed pasejo host does not offer passkeys."
   }
 }
