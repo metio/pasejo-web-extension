@@ -1,9 +1,9 @@
 <!--
-SPDX-FileCopyrightText: The pasejo Authors
+SPDX-FileCopyrightText: The pasejo-web-extension Authors
 SPDX-License-Identifier: 0BSD
 -->
 
-# pasejo web extension
+# pasejo-web-extension
 
 Browser extension that fills credentials from your local
 [`pasejo`][pasejo] password store into web forms. Everything stays on
@@ -678,3 +678,7 @@ model/               Quint model of the popup, background and host (see Formal m
 tests/               Vitest unit suite (happy-dom) and the model replay
 e2e/                 Playwright end-to-end suite (headless Chromium + real host)
 ```
+
+## License
+
+[0BSD](LICENSES/0BSD.txt).
