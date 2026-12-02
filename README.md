@@ -770,3 +770,7 @@ model/               Quint model of the popup, background and host (see Formal m
 tests/               Vitest unit suite (happy-dom) and the model replay
 e2e/                 Playwright end-to-end suite (headless Chromium + real host)
 ```
+
+## License
+
+[0BSD](LICENSES/0BSD.txt).
