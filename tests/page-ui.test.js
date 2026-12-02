@@ -58,6 +58,18 @@ describe("no UI inside web pages", () => {
     }
   });
 
+  for (const script of [
+    "src/content/webauthn-page.js",
+    "src/content/webauthn-relay.js",
+  ]) {
+    it(`keeps ${script} free of every API that adds UI to a page`, () => {
+      const source = code(script);
+      for (const api of PAGE_UI_APIS) {
+        expect(source.includes(api), api).toBe(false);
+      }
+    });
+  }
+
   it("finds such an API when the fill script would use one", () => {
     // Positive control for the scan above: the popup builds its own
     // UI with these APIs, inside the extension's own document.
@@ -70,6 +82,15 @@ describe("no UI inside web pages", () => {
       const manifest = JSON.parse(read(`manifests/${browser}.json`));
       expect(manifest.content_scripts).toBeUndefined();
       expect(manifest.web_accessible_resources).toBeUndefined();
+    });
+
+    it(`asks ${browser} for site access only as an optional grant`, () => {
+      const manifest = JSON.parse(read(`manifests/${browser}.json`));
+      expect(manifest.host_permissions).toBeUndefined();
+      expect(manifest.optional_host_permissions).toEqual([
+        "https://*/*",
+        "http://*.localhost/*",
+      ]);
     });
   }
 

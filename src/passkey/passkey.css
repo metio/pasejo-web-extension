@@ -1,0 +1,77 @@
+/*
+ * SPDX-FileCopyrightText: The pasejo Authors
+ * SPDX-License-Identifier: 0BSD
+ */
+
+html,
+body {
+  max-width: none;
+}
+
+.heading {
+  margin: 0;
+  padding: 10px 12px 4px;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.account {
+  margin: 0;
+  padding: 0 12px 8px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.account[hidden],
+.results[hidden],
+.create[hidden] {
+  display: none;
+}
+
+.create {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.create select,
+.create input,
+.create button,
+.actions button {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.create button {
+  grid-column: 1 / -1;
+  justify-self: end;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.actions button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}

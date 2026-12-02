@@ -21,6 +21,22 @@
     return api?.i18n?.getMessage(key, args) ?? "";
   }
 
+  // Replaces the static text carried in `data-i18n*` attributes with the
+  // localized copy. WebExtensions only substitute `__MSG_*__` tokens in
+  // the manifest and CSS, never in HTML, so every extension page
+  // localizes its chrome on load.
+  function localize(root) {
+    for (const el of root.querySelectorAll("[data-i18n]")) {
+      el.textContent = t(el.dataset.i18n);
+    }
+    for (const el of root.querySelectorAll("[data-i18n-title]")) {
+      el.title = t(el.dataset.i18nTitle);
+    }
+    for (const el of root.querySelectorAll("[data-i18n-aria-label]")) {
+      el.setAttribute("aria-label", t(el.dataset.i18nAriaLabel));
+    }
+  }
+
   // Storage key holding the per-host remembered store. Value shape:
   //   { [hostname]: { store: string, lastUsedAt: number } }
   const HOST_STORE_KEY = "pasejo:host-stores";
@@ -89,6 +105,12 @@
       Query: "query",
       ListStores: "list_stores",
       Reveal: "reveal",
+      // Offered only by hosts whose `list_stores` reply lists the
+      // `passkeys` feature; an older host answers them with
+      // `decode_error`.
+      PasskeyQuery: "passkey_query",
+      PasskeyGet: "passkey_get",
+      PasskeyCreate: "passkey_create",
     }),
 
     // Error kinds the host can return. Mirrors `ErrorKind` in
@@ -104,6 +126,12 @@
       ResponseTooLarge: "response_too_large",
       NotMatched: "not_matched",
       PolicyForbidden: "policy_forbidden",
+      ReleaseLogFailed: "release_log_failed",
+      OriginMismatch: "origin_mismatch",
+      AlgorithmUnsupported: "algorithm_unsupported",
+      CredentialExcluded: "credential_excluded",
+      PasskeyExists: "passkey_exists",
+      PasskeysRefused: "passkeys_refused",
     }),
 
     // `_locales` message id per host error kind. Anything outside this
@@ -122,11 +150,19 @@
       // The popup words a `policy_forbidden` reply from its `policy`
       // object; this generic copy covers a reply without a usable one.
       policy_forbidden: "errorPolicyGeneric",
+      release_log_failed: "errorReleaseLogFailed",
+      // Answered to the passkey actions only.
+      origin_mismatch: "errorPasskeyOriginMismatch",
+      algorithm_unsupported: "errorPasskeyAlgorithmUnsupported",
+      credential_excluded: "errorPasskeyCredentialExcluded",
+      passkey_exists: "errorPasskeyExists",
+      passkeys_refused: "errorPasskeysRefused",
     }),
 
     // Localized-string lookup (see `t` above), exposed so the popup and
     // background resolve user-facing text through one seam.
     t,
+    localize,
 
     api,
   });

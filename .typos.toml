@@ -7,6 +7,8 @@ extend-ignore-re = ["xn--[a-z0-9-]+"]
 
 [default.extend-words]
 alikes = "alikes"
+# CBOR Object Signing and Encryption, whose algorithm numbers WebAuthn uses.
+cose = "cose"
 edn = "edn"
 mis = "mis"
 

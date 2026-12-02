@@ -17,6 +17,12 @@ personal data.
   extension only when you pick a match to fill. Credentials are never
   written to browser storage, never sent over the network, and never
   shared with any third party.
+* **Passkeys in your pasejo stores** never reach the extension. When a
+  website asks for a passkey, the host answers the extension's search
+  with the passkey's name, account name, website and credential id; when
+  you pick one, the host signs the website's challenge and returns the
+  signature. The private key stays in pasejo. The extension keeps
+  nothing of a passkey request once it has answered the website.
 * **Per-host store memory** — the popup remembers which pasejo store you
   picked for a given website in `chrome.storage.local` so it doesn't ask
   again next visit. The stored value is the name of the store (e.g.
@@ -45,8 +51,9 @@ on its own to check for new extension versions.
 
 ## Permissions
 
-The extension declares the following WebExtensions permissions and no
-host permissions; here is why each is needed:
+The extension declares the following WebExtensions permissions, and asks
+for host permissions only when you turn on passkeys; here is why each is
+needed:
 
 | Permission | Why |
 |---|---|
@@ -54,8 +61,9 @@ host permissions; here is why each is needed:
 | `scripting` | Inject the small fill script into the tab when you pick a match, so it can write the username, password, and one-time code into the form. It runs only then, only in the page and its frames on the page's own origin, and only fills frames whose origin matches the credential. |
 | `nativeMessaging` | Talk to the `pasejo browser host` process. |
 | `storage` | Persist the per-host store memory described above. |
+| Optional: access to `https://*/*` and `http://*.localhost/*` | Requested only when you turn on passkeys in the options. Lets the extension run two small scripts on every secure page before the page's own scripts, so it sees the page's passkey requests. The scripts pass those requests to the extension and nothing else: they read no page content and send nothing anywhere but to the extension. Turning passkeys off removes the access and the scripts. |
 
-A tab you have not opened the popup on is out of the extension's reach, and the extension touches a page only when you pick a match to fill.
+Unless you turn on passkeys, a tab you have not opened the popup on is out of the extension's reach, and the extension touches a page only when you pick a match to fill.
 
 ## Source
 

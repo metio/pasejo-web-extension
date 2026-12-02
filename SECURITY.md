@@ -54,17 +54,39 @@ a known property of the design, not a vulnerability.
   elements, shadow roots, frames or dialogs. Anything drawn inside a
   page can be restyled, overlaid or covered by that page, which is how
   clickjacking tricks a user into approving something they cannot see.
-  Every choice you make happens in the browser-owned popup, which a
-  page can neither overlay nor script. The only visible change a fill
+  Every choice you make happens in the browser-owned popup, or for a
+  passkey in a window of the extension's own, which a page can neither
+  overlay nor script. The only visible change a fill
   makes to a page is the brief outline on each field it filled. Tests
   pin the rule: the fill script contains no API that adds nodes, and
   running it adds no element, shadow root or frame to the page.
-* **No standing access to pages.** The manifests declare no host
-  permissions and no content scripts. Opening the popup grants
-  `activeTab` for the one tab it opened on; the fill script is injected
-  only when the user picks a match, and only into the page and the
-  frames the browser lets `activeTab` reach (frames on the page's own
-  origin).
+* **No standing access to pages, unless passkeys are on.** The
+  manifests declare no host permissions and no content scripts. Opening
+  the popup grants `activeTab` for the one tab it opened on; the fill
+  script is injected only when the user picks a match, and only into the
+  page and the frames the browser lets `activeTab` reach (frames on the
+  page's own origin). Turning on passkeys grants the optional access to
+  every secure origin, and the background registers two scripts for the
+  top-level document of each such page while the grant holds.
+* **The page's passkey script decides nothing.** The script that replaces
+  `navigator.credentials.get` and `create` runs in the page's own
+  JavaScript world, where the page can read and replace it. It only
+  serializes the request and relays it; a second script in the
+  extension's isolated world carries it to the background on a port. The
+  background takes the page's origin from that port's browser-stamped
+  sender, answers only the top-level document, checks the RP ID against
+  that origin, builds the client data itself, and asks the host, which
+  repeats the origin and RP ID check with the public suffix list. A page
+  that forges or intercepts the relay's messages can only affect its own
+  requests, which it could make without pasejo.
+* **Passkeys follow the two-step release.** A passkey search returns
+  metadata only; the host signs only for a passkey the window offered
+  and the user picked, after re-running the search for the same origin
+  and RP ID, and records each signature in its release log. The private
+  key never leaves the host. The host cannot verify the person and signs
+  with the user-verified flag cleared, so a website that requires user
+  verification refuses the assertion; the extension passes such
+  requests to the browser instead.
 * **Pages cannot trigger a fill.** The injected fill script listens
   only on the `pasejo-frame` port it opens to the popup; there is no
   `onMessage` or `onMessageExternal` handler a page could reach. Every

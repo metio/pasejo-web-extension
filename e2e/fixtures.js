@@ -25,12 +25,19 @@ const builtExtension = path.resolve(here, "..", "dist", "chromium");
 // `examp1e.com` is the look-alike of `example.com`; `confirm.test` and
 // `slow.test` hold the secrets that ask for confirmation and that decrypt
 // slowly (see `bootstrap-store.sh`).
+//
+// The two secure-origin patterns stand in for the optional grant the
+// options page asks for when the user turns on passkeys, which a test
+// cannot give: `permissions.request` needs a user gesture too. With them
+// granted, the background registers the WebAuthn scripts.
 export const TEST_HOST_PERMISSIONS = Object.freeze([
   "http://example.com/*",
   "http://evil.test/*",
   "http://examp1e.com/*",
   "http://confirm.test/*",
   "http://slow.test/*",
+  "https://*/*",
+  "http://*.localhost/*",
 ]);
 
 // Copies the built extension into `dir` and adds the test-only host

@@ -338,5 +338,159 @@
     "message": "正在等待 pasejo 解密 $NAME$。如果您的身份位于安全密钥上，请现在触摸它。",
     "description": "Shown when releasing a credential takes longer than a second, usually because the host waits for a security-key touch.",
     "placeholders": { "name": { "content": "$1" } }
+  },
+  "passkeyNameLabel": {
+    "message": "名称",
+    "description": "Label of the name field when saving a new passkey."
+  },
+  "passkeySaveButton": {
+    "message": "保存通行密钥",
+    "description": "Button that creates the passkey in the picked store."
+  },
+  "passkeyFallbackButton": {
+    "message": "使用其他验证器",
+    "description": "Button that hands a website's passkey request to the browser's own authenticator."
+  },
+  "passkeyWaiting": {
+    "message": "正在等待 pasejo。如果你的身份在安全密钥上，请现在触摸它。",
+    "description": "Shown while the host signs with or creates a passkey."
+  },
+  "passkeyConfirmPrompt": {
+    "message": "使用 $NAME$ 登录 $RP$？此登录每次都要求确认。",
+    "description": "Prompt on a passkey row whose login asks to be confirmed before every use.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "rp": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyConfirmButton": {
+    "message": "立即登录",
+    "description": "Button that confirms signing in with a passkey whose login asks to be confirmed."
+  },
+  "passkeyRowAriaLabel": {
+    "message": "以 $NAME$ 身份登录",
+    "description": "Accessible name of a passkey row.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInHeading": {
+    "message": "使用通行密钥登录 $RP$",
+    "description": "Heading of the passkey window for a sign-in.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "warningPasskeyLookalike": {
+    "message": "注意：你没有 $RP$ 的通行密钥，但它看起来像你有通行密钥的 $LOOKALIKES$。继续之前请检查地址栏。",
+    "description": "Warning shown when no passkey matches the site but its domain resembles relying parties the stores hold passkeys for.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      },
+      "lookalikes": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyNoneFound": {
+    "message": "pasejo 中没有 $RP$ 的通行密钥。",
+    "description": "Status when no store holds a passkey for the site.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyPick": {
+    "message": "选择用于登录的通行密钥。",
+    "description": "Status asking the user to pick a passkey."
+  },
+  "passkeyCreateHeading": {
+    "message": "为 $RP$ 保存通行密钥",
+    "description": "Heading of the passkey window for a registration.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAccount": {
+    "message": "账户：$USER$",
+    "description": "The account a new passkey is for, as the website names it.",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyCreateHint": {
+    "message": "pasejo 会在你选择的存储中创建通行密钥。同名的登录会将其填充和确认设置应用于它。",
+    "description": "Explains where a new passkey goes."
+  },
+  "passkeyNameMissing": {
+    "message": "请为通行密钥命名。",
+    "description": "Shown when the user tries to save a passkey without a name."
+  },
+  "passkeyRequestGone": {
+    "message": "此通行密钥请求已结束。请关闭此窗口。",
+    "description": "Shown when the passkey window opens for a request that has already ended."
+  },
+  "errorPasskeyOriginMismatch": {
+    "message": "pasejo 不会在此页面上使用该网站的通行密钥。",
+    "description": "Host error origin_mismatch."
+  },
+  "errorPasskeyAlgorithmUnsupported": {
+    "message": "该网站不接受 pasejo 创建的密钥类型（ES256）。",
+    "description": "Host error algorithm_unsupported."
+  },
+  "errorPasskeyCredentialExcluded": {
+    "message": "该网站已经知道你在此存储中的一个通行密钥。",
+    "description": "Host error credential_excluded."
+  },
+  "errorPasskeyExists": {
+    "message": "该存储中已有同名的通行密钥。请换一个名称。",
+    "description": "Host error passkey_exists."
+  },
+  "errorPasskeysRefused": {
+    "message": "该存储拒绝通行密钥：有不止一人读取它，或其通行密钥设置禁止。请选择其他存储。",
+    "description": "Host error passkeys_refused."
+  },
+  "errorReleaseLogFailed": {
+    "message": "pasejo 无法在其发布日志中记录此次发布，因此没有发布任何内容。",
+    "description": "Host error release_log_failed: the host could not record a release and withheld it."
+  },
+  "optionsPasskeysHeading": {
+    "message": "通行密钥",
+    "description": "Heading of the passkey section on the options page."
+  },
+  "optionsPasskeysLabel": {
+    "message": "在网站上提供 pasejo 的通行密钥",
+    "description": "Checkbox that turns passkeys on websites on and off."
+  },
+  "optionsPasskeysHelp": {
+    "message": "当网站请求通行密钥时，pasejo 会打开一个窗口，让你选择已有的通行密钥或保存新的。这需要访问所有安全网站，因为每个页面都必须在页面自身脚本之前运行一个小脚本。该脚本只会把通行密钥请求转交给 pasejo。",
+    "description": "Explains what turning passkeys on grants."
+  },
+  "optionsPasskeysFailed": {
+    "message": "无法更改权限：$ERROR$",
+    "description": "Shown when the browser refused to change the permission passkeys need.",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsPasskeysUnsupported": {
+    "message": "已安装的 pasejo 不提供通行密钥。请更新 pasejo 以使用它们。",
+    "description": "Shown when the installed pasejo host does not offer passkeys."
   }
 }

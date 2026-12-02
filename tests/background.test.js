@@ -46,17 +46,20 @@ describe("background.js", () => {
 
   beforeEach(() => {
     delete globalThis.PASEJO;
+    delete globalThis.PASEJO_PASSKEYS;
     delete globalThis.browser;
     delete globalThis.chrome;
     api = makeApiMock();
     globalThis.chrome = api;
     loadClassicScript("src/protocol.js");
+    loadClassicScript("src/passkeys.js");
     loadClassicScript("src/background.js");
   });
 
   afterEach(() => {
     vi.useRealTimers();
     delete globalThis.PASEJO;
+    delete globalThis.PASEJO_PASSKEYS;
     delete globalThis.browser;
     delete globalThis.chrome;
   });
@@ -1146,6 +1149,7 @@ describe("background.js with importScripts available (service-worker context)", 
 
   beforeEach(() => {
     delete globalThis.PASEJO;
+    delete globalThis.PASEJO_PASSKEYS;
     delete globalThis.importScripts;
     api = makeApiMock();
     globalThis.chrome = api;
@@ -1155,19 +1159,24 @@ describe("background.js with importScripts available (service-worker context)", 
     // PASEJO namespace itself.
     globalThis.importScripts = vi.fn(() => {
       loadClassicScript("src/protocol.js");
+      loadClassicScript("src/passkeys.js");
     });
     loadClassicScript("src/background.js");
   });
 
   afterEach(() => {
     delete globalThis.PASEJO;
+    delete globalThis.PASEJO_PASSKEYS;
     delete globalThis.importScripts;
     delete globalThis.browser;
     delete globalThis.chrome;
   });
 
-  it("calls importScripts('protocol.js') when the function is defined", () => {
-    expect(globalThis.importScripts).toHaveBeenCalledWith("protocol.js");
+  it("calls importScripts for the shared modules when the function is defined", () => {
+    expect(globalThis.importScripts).toHaveBeenCalledWith(
+      "protocol.js",
+      "passkeys.js",
+    );
     expect(globalThis.PASEJO).toBeDefined();
   });
 });
@@ -1175,6 +1184,7 @@ describe("background.js with importScripts available (service-worker context)", 
 describe("background.js when importScripts throws (defensive)", () => {
   beforeEach(() => {
     delete globalThis.PASEJO;
+    delete globalThis.PASEJO_PASSKEYS;
     delete globalThis.importScripts;
     globalThis.chrome = makeApiMock();
     globalThis.importScripts = vi.fn(() => {
@@ -1185,10 +1195,12 @@ describe("background.js when importScripts throws (defensive)", () => {
     // event-page contract where the manifest had already loaded
     // protocol.js into the same scope.
     loadClassicScript("src/protocol.js");
+    loadClassicScript("src/passkeys.js");
   });
 
   afterEach(() => {
     delete globalThis.PASEJO;
+    delete globalThis.PASEJO_PASSKEYS;
     delete globalThis.importScripts;
     delete globalThis.browser;
     delete globalThis.chrome;

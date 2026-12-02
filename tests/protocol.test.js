@@ -42,6 +42,9 @@ describe("protocol.js", () => {
       Query: "query",
       ListStores: "list_stores",
       Reveal: "reveal",
+      PasskeyQuery: "passkey_query",
+      PasskeyGet: "passkey_get",
+      PasskeyCreate: "passkey_create",
     });
   });
 
@@ -59,6 +62,12 @@ describe("protocol.js", () => {
       ResponseTooLarge: "response_too_large",
       NotMatched: "not_matched",
       PolicyForbidden: "policy_forbidden",
+      ReleaseLogFailed: "release_log_failed",
+      OriginMismatch: "origin_mismatch",
+      AlgorithmUnsupported: "algorithm_unsupported",
+      CredentialExcluded: "credential_excluded",
+      PasskeyExists: "passkey_exists",
+      PasskeysRefused: "passkeys_refused",
     });
   });
 

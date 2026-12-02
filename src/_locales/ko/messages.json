@@ -338,5 +338,159 @@
     "message": "pasejo가 $NAME$을(를) 복호화하기를 기다리는 중입니다. 신원이 보안 키에 있다면 지금 키를 터치하세요.",
     "description": "Shown when releasing a credential takes longer than a second, usually because the host waits for a security-key touch.",
     "placeholders": { "name": { "content": "$1" } }
+  },
+  "passkeyNameLabel": {
+    "message": "이름",
+    "description": "Label of the name field when saving a new passkey."
+  },
+  "passkeySaveButton": {
+    "message": "패스키 저장",
+    "description": "Button that creates the passkey in the picked store."
+  },
+  "passkeyFallbackButton": {
+    "message": "다른 인증기 사용",
+    "description": "Button that hands a website's passkey request to the browser's own authenticator."
+  },
+  "passkeyWaiting": {
+    "message": "pasejo를 기다리는 중입니다. 신원이 보안 키에 있다면 지금 터치하세요.",
+    "description": "Shown while the host signs with or creates a passkey."
+  },
+  "passkeyConfirmPrompt": {
+    "message": "$NAME$(으)로 $RP$에 로그인할까요? 이 로그인은 매번 확인을 요구합니다.",
+    "description": "Prompt on a passkey row whose login asks to be confirmed before every use.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "rp": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyConfirmButton": {
+    "message": "지금 로그인",
+    "description": "Button that confirms signing in with a passkey whose login asks to be confirmed."
+  },
+  "passkeyRowAriaLabel": {
+    "message": "$NAME$(으)로 로그인",
+    "description": "Accessible name of a passkey row.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeySignInHeading": {
+    "message": "패스키로 $RP$에 로그인",
+    "description": "Heading of the passkey window for a sign-in.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "warningPasskeyLookalike": {
+    "message": "주의: $RP$에 대한 패스키는 없지만, 패스키가 있는 $LOOKALIKES$와 비슷합니다. 계속하기 전에 주소창을 확인하세요.",
+    "description": "Warning shown when no passkey matches the site but its domain resembles relying parties the stores hold passkeys for.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      },
+      "lookalikes": {
+        "content": "$2"
+      }
+    }
+  },
+  "passkeyNoneFound": {
+    "message": "pasejo에 $RP$의 패스키가 없습니다.",
+    "description": "Status when no store holds a passkey for the site.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyPick": {
+    "message": "로그인에 사용할 패스키를 선택하세요.",
+    "description": "Status asking the user to pick a passkey."
+  },
+  "passkeyCreateHeading": {
+    "message": "$RP$의 패스키 저장",
+    "description": "Heading of the passkey window for a registration.",
+    "placeholders": {
+      "rp": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyAccount": {
+    "message": "계정: $USER$",
+    "description": "The account a new passkey is for, as the website names it.",
+    "placeholders": {
+      "user": {
+        "content": "$1"
+      }
+    }
+  },
+  "passkeyCreateHint": {
+    "message": "pasejo는 선택한 저장소에 패스키를 만듭니다. 같은 이름의 로그인이 있으면 그 채우기 및 확인 설정이 적용됩니다.",
+    "description": "Explains where a new passkey goes."
+  },
+  "passkeyNameMissing": {
+    "message": "패스키 이름을 입력하세요.",
+    "description": "Shown when the user tries to save a passkey without a name."
+  },
+  "passkeyRequestGone": {
+    "message": "이 패스키 요청은 끝났습니다. 이 창을 닫으세요.",
+    "description": "Shown when the passkey window opens for a request that has already ended."
+  },
+  "errorPasskeyOriginMismatch": {
+    "message": "pasejo는 이 페이지에서 이 사이트의 패스키를 사용하지 않습니다.",
+    "description": "Host error origin_mismatch."
+  },
+  "errorPasskeyAlgorithmUnsupported": {
+    "message": "이 사이트는 pasejo가 만드는 키 유형(ES256)을 받지 않습니다.",
+    "description": "Host error algorithm_unsupported."
+  },
+  "errorPasskeyCredentialExcluded": {
+    "message": "이 사이트는 이미 이 저장소의 패스키를 알고 있습니다.",
+    "description": "Host error credential_excluded."
+  },
+  "errorPasskeyExists": {
+    "message": "이 저장소에 이미 이 이름의 패스키가 있습니다. 다른 이름을 선택하세요.",
+    "description": "Host error passkey_exists."
+  },
+  "errorPasskeysRefused": {
+    "message": "이 저장소는 패스키를 거부합니다. 두 명 이상이 읽거나 패스키 설정이 금지합니다. 다른 저장소를 선택하세요.",
+    "description": "Host error passkeys_refused."
+  },
+  "errorReleaseLogFailed": {
+    "message": "pasejo가 릴리스를 릴리스 로그에 기록하지 못해 아무것도 내보내지 않았습니다.",
+    "description": "Host error release_log_failed: the host could not record a release and withheld it."
+  },
+  "optionsPasskeysHeading": {
+    "message": "패스키",
+    "description": "Heading of the passkey section on the options page."
+  },
+  "optionsPasskeysLabel": {
+    "message": "웹사이트에서 pasejo 패스키 제공",
+    "description": "Checkbox that turns passkeys on websites on and off."
+  },
+  "optionsPasskeysHelp": {
+    "message": "웹사이트가 패스키를 요청하면 pasejo가 창을 열어 기존 패스키를 고르거나 새로 저장할 수 있게 합니다. 각 페이지에서 페이지 자체 스크립트보다 먼저 작은 스크립트가 실행되어야 하므로 모든 보안 웹사이트에 대한 접근이 필요합니다. 이 스크립트는 패스키 요청을 pasejo에 전달하기만 합니다.",
+    "description": "Explains what turning passkeys on grants."
+  },
+  "optionsPasskeysFailed": {
+    "message": "권한을 변경할 수 없습니다: $ERROR$",
+    "description": "Shown when the browser refused to change the permission passkeys need.",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "optionsPasskeysUnsupported": {
+    "message": "설치된 pasejo는 패스키를 지원하지 않습니다. 사용하려면 pasejo를 업데이트하세요.",
+    "description": "Shown when the installed pasejo host does not offer passkeys."
   }
 }

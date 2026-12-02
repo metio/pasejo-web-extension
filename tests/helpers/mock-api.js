@@ -51,6 +51,17 @@ export function makeApiMock() {
   // end (`__streamPairs.at(-1).popupPort.__emitMessage(...)` or
   // `.backgroundPort.postMessage(...)`).
   const streamPairs = [];
+  // Listeners of the event objects below, by event name, so a test can
+  // fire them through `__emit(name, ...args)`.
+  const events = {};
+  const event = (name) => {
+    events[name] = [];
+    return {
+      addListener: vi.fn((listener) => events[name].push(listener)),
+      listeners: events[name],
+    };
+  };
+  let nextWindowId = 100;
   return {
     runtime: {
       // Captured so tests can invoke the registered listener directly.
@@ -81,6 +92,20 @@ export function makeApiMock() {
         return pair.popupPort;
       }),
       lastError: undefined,
+      id: "pasejo-test",
+      getURL: vi.fn((path) => `chrome-extension://pasejo-test/${path}`),
+    },
+    windows: {
+      create: vi.fn(async () => ({ id: nextWindowId++ })),
+      remove: vi.fn(async () => {}),
+      onRemoved: event("windows.onRemoved"),
+    },
+    permissions: {
+      contains: vi.fn(async () => false),
+      request: vi.fn(async () => true),
+      remove: vi.fn(async () => true),
+      onAdded: event("permissions.onAdded"),
+      onRemoved: event("permissions.onRemoved"),
     },
     tabs: {
       query: vi.fn(),
@@ -95,11 +120,19 @@ export function makeApiMock() {
     },
     scripting: {
       executeScript: vi.fn().mockResolvedValue([]),
+      getRegisteredContentScripts: vi.fn(async () => []),
+      registerContentScripts: vi.fn(async () => {}),
+      unregisterContentScripts: vi.fn(async () => {}),
     },
     i18n: {
       getMessage: vi.fn(getMessage),
     },
     // Inspection helpers (not on the real API surface).
+    __emit(name, ...args) {
+      for (const listener of events[name]) {
+        listener(...args);
+      }
+    },
     __ports: ports,
     __onMessageListeners: onMessageListeners,
     __onConnectListeners: onConnectListeners,
