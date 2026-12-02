@@ -1,11 +1,21 @@
 # SPDX-FileCopyrightText: The pasejo Authors
 # SPDX-License-Identifier: 0BSD
 
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.project
+.classpath
+.DS_Store
+.claude/settings.local.json
+.breto.local.edn
+node_modules/
 dist/
 web-ext-artifacts/
 *.xpi
 *.zip
-node_modules/
 coverage/
 .web-ext
 test-results/
