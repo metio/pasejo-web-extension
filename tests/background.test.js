@@ -1144,6 +1144,45 @@ describe("background.js", () => {
   });
 });
 
+describe("validateResponseAgainstAction", () => {
+  let validateResponseAgainstAction;
+
+  beforeEach(() => {
+    delete globalThis.PASEJO;
+    delete globalThis.PASEJO_PASSKEYS;
+    globalThis.chrome = makeApiMock();
+    loadClassicScript("src/protocol.js");
+    loadClassicScript("src/passkeys.js");
+    ({ validateResponseAgainstAction } = loadClassicScript(
+      "src/background.js",
+      { expose: ["validateResponseAgainstAction"] },
+    ));
+  });
+
+  afterEach(() => {
+    delete globalThis.PASEJO;
+    delete globalThis.PASEJO_PASSKEYS;
+    delete globalThis.chrome;
+  });
+
+  // Every request the background builds names an action from
+  // `PASEJO.ACTION`, and each of those has a validator, so the
+  // background itself never passes an unknown action. The function
+  // still accepts one: a reply to an action without a field contract
+  // passes through unchecked.
+  it("passes a reply through when its action has no validator", () => {
+    expect(() =>
+      validateResponseAgainstAction("unknown_action", { anything: 1 }),
+    ).not.toThrow();
+  });
+
+  it("checks a reply against the validator of its action", () => {
+    expect(() =>
+      validateResponseAgainstAction("list_stores", { stores: "nope" }),
+    ).toThrow("`stores` is not an array");
+  });
+});
+
 describe("background.js with importScripts available (service-worker context)", () => {
   let api;
 
