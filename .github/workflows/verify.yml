@@ -30,6 +30,23 @@ jobs:
         with:
           registries: github:metio/toolchains
       - run: npm ci
+      # tests/model-replay.test.js runs quint, which needs the same Rust
+      # evaluator the Model job fetches; see the comment there.
+      - name: Fetch the Quint Rust evaluator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          VERSION="$(node -p "require('@informalsystems/quint/dist/src/rust/binaryManager.js').QUINT_EVALUATOR_VERSION")"
+          DIR="${HOME}/.quint/rust-evaluator-${VERSION}"
+          ASSET="quint_evaluator-x86_64-unknown-linux-gnu.tar.gz"
+          mkdir -p "${DIR}"
+          gh release download "evaluator/${VERSION}" \
+            --repo quint-co/quint \
+            --pattern "${ASSET}" \
+            --dir "${RUNNER_TEMP}"
+          tar -xzf "${RUNNER_TEMP}/${ASSET}" -C "${DIR}"
+          chmod +x "${DIR}/quint_evaluator"
       - run: npm test
 
   build:
