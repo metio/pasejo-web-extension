@@ -214,19 +214,36 @@ function coverWith(target, tag = "div") {
 // modern browsers accept, including the `AccentColor` system colour
 // the content script's pulse uses. Tests that need to verify the
 // during-pulse outline value have to bypass that validation by
-// replacing `outlineColor` with a permissive getter/setter pair on
-// the specific input. The stub is per-element, not global, so the
-// rest of the test suite still exercises happy-dom's real CSS
-// validation on every other element.
+// handing the specific input a `style` that keeps `outlineColor` in a
+// plain variable and forwards everything else to the real
+// declaration. happy-dom's declaration is a Proxy that refuses
+// `defineProperty`, so the override sits on the element's `style`
+// accessor instead. The stub is per-element, not global, so the rest
+// of the test suite still exercises happy-dom's real CSS validation
+// on every other element.
 function relaxOutlineColor(el) {
-  let value = el.style.outlineColor;
-  Object.defineProperty(el.style, "outlineColor", {
+  const real = el.style;
+  let value = real.outlineColor;
+  const style = new Proxy(real, {
+    get(target, property) {
+      if (property === "outlineColor") {
+        return value;
+      }
+      const result = Reflect.get(target, property, target);
+      return typeof result === "function" ? result.bind(target) : result;
+    },
+    set(target, property, v) {
+      if (property === "outlineColor") {
+        value = v;
+        return true;
+      }
+      return Reflect.set(target, property, v, target);
+    },
+  });
+  Object.defineProperty(el, "style", {
     configurable: true,
     get() {
-      return value;
-    },
-    set(v) {
-      value = v;
+      return style;
     },
   });
   return el;
