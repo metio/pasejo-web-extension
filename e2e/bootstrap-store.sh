@@ -27,8 +27,16 @@ chmod 600 "${identity}"
 "${pasejo}" store add --path "${dir}/store" --name test --default
 "${pasejo}" store add --path "${dir}/slow-store" --name slow
 "${pasejo}" identity add --global --file "${identity}"
-"${pasejo}" recipient add --store test --public-key "${public_key}"
-"${pasejo}" recipient add --store slow --public-key "${public_key}"
+
+# The fixed key is classic. A pasejo that requires post-quantum recipients
+# for a new store takes a classic one only with --allow-classic, and a
+# release that does not know the flag refuses it.
+allow_classic=''
+if "${pasejo}" recipient add --help | grep -q -e '--allow-classic'; then
+  allow_classic='--allow-classic'
+fi
+"${pasejo}" recipient add --store test ${allow_classic:+"${allow_classic}"} --public-key "${public_key}"
+"${pasejo}" recipient add --store slow ${allow_classic:+"${allow_classic}"} --public-key "${public_key}"
 
 # `test` store: a login with a TOTP entry, a secret kept out of the
 # browser, and one that asks before every fill.
