@@ -895,14 +895,12 @@ function streamMultiStoreBatch(generation, onResult) {
       });
     } catch (err) {
       // postMessage threw before the port carried our `start` — every
-      // store goes down as skipped.
+      // store goes down as skipped. This runs in the same task that
+      // started the query, so no reply or disconnect can have settled a
+      // slot yet and no fresher query can have taken over.
       for (let i = 0; i < total; i += 1) {
-        if (!settled.has(i)) {
-          settled.add(i);
-          if (generation === state.queryGeneration) {
-            onResult(i, { error: "transport_error", hint: err.message });
-          }
-        }
+        onResult(i, { error: "transport_error", hint: err.message });
+        settled.add(i);
       }
       finish();
     }

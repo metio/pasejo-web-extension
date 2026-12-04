@@ -35,6 +35,7 @@ const EXPOSED = [
   "pickPreferredStore",
   "isPickStillValid",
   "rememberStoreForHost",
+  "enqueueHostStoreWrite",
   "recallStoreForHost",
   "coerceHostStoreMap",
   "pruneMapToCap",
@@ -1149,6 +1150,20 @@ describe("popup.js", () => {
       ).resolves.toBeUndefined();
     });
 
+    // `rememberStoreForHost` catches every failure inside its task, so
+    // the queue's own rejection handler only runs for a task that
+    // rejects by itself.
+    it("keeps the write queue running after a task rejects", async () => {
+      const { popup } = await setUp();
+      const failed = popup.enqueueHostStoreWrite(async () => {
+        throw new Error("write failed");
+      });
+      await expect(failed).rejects.toThrow("write failed");
+      await expect(
+        popup.enqueueHostStoreWrite(async () => "next"),
+      ).resolves.toBe("next");
+    });
+
     it("swallows storage read failures so a corrupt storage layer doesn't block writes from queueing", async () => {
       const { api, popup } = await setUp();
       api.storage.local.get.mockRejectedValueOnce(new Error("disk gone"));
@@ -2122,6 +2137,38 @@ describe("popup.js", () => {
       ).map((n) => n.textContent);
       // Fresh results only — the stale a/b must not have been added.
       expect(names.sort()).toEqual(["fresh-a", "fresh-b"]);
+    });
+
+    it("drops the skipped slots of a stale multi-store stream that closes without answering", async () => {
+      const { api, popup } = await setUp();
+      popup.state.domain = "example.com";
+      popup.state.store = popup.ALL_STORES;
+      popup.state.protocolOk = true;
+      popup.state.stores = [{ name: "a" }, { name: "b" }];
+      const q1 = popup.runQuery();
+      const q1Pair = api.__streamPairs.at(-1);
+      const q2 = popup.runQuery();
+      const q2Pair = api.__streamPairs.at(-1);
+      expect(q2Pair).not.toBe(q1Pair);
+      for (const [index, name] of [[0, "fresh-a"], [1, "fresh-b"]]) {
+        q2Pair.backgroundPort.postMessage({
+          type: "result",
+          index,
+          response: { results: [{ name, match_kind: "name", score: 0.9 }] },
+        });
+      }
+      q2Pair.backgroundPort.postMessage({ type: "done" });
+      await flushAsync();
+      // q1's stream ends with neither store answered. Its slots are
+      // settled as transport errors, but they belong to a superseded
+      // query and must not reach the screen.
+      q1Pair.backgroundPort.postMessage({ type: "done" });
+      await Promise.all([q1, q2]);
+      const names = Array.from(
+        popup.elements.results.querySelectorAll(".name"),
+      ).map((n) => n.textContent);
+      expect(names.sort()).toEqual(["fresh-a", "fresh-b"]);
+      expect(popup.elements.status.textContent).not.toMatch(/skipped/);
     });
 
     it("suppresses the 'Searching…' timer when the generation has moved on", async () => {
