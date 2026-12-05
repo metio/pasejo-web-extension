@@ -56,9 +56,9 @@ test.beforeEach(async ({ nativeHost }) => {
 test("fills a credential end-to-end through the real pasejo host", async ({
   context,
 }) => {
-  await serve(context, { "http://example.com/**": LOGIN_FORM });
+  await serve(context, { "https://example.com/**": LOGIN_FORM });
   const page = await context.newPage();
-  await page.goto("http://example.com/login");
+  await page.goto("https://example.com/login");
 
   const popup = await openPopup(context, page);
   // The host decrypts the store and the matcher surfaces `alice`, with
@@ -79,9 +79,9 @@ test("fills a credential end-to-end through the real pasejo host", async ({
 test("fills the one-time code released for the exact host", async ({
   context,
 }) => {
-  await serve(context, { "http://example.com/**": LOGIN_FORM_WITH_OTP });
+  await serve(context, { "https://example.com/**": LOGIN_FORM_WITH_OTP });
   const page = await context.newPage();
-  await page.goto("http://example.com/login");
+  await page.goto("https://example.com/login");
 
   const popup = await openPopup(context, page);
   await expect.poll(popup.firstRowText).toContain("alice");
@@ -94,9 +94,9 @@ test("fills the one-time code released for the exact host", async ({
 test("passes over a transparent decoy field for the visible one", async ({
   context,
 }) => {
-  await serve(context, { "http://example.com/**": DECOY_FORM });
+  await serve(context, { "https://example.com/**": DECOY_FORM });
   const page = await context.newPage();
-  await page.goto("http://example.com/login");
+  await page.goto("https://example.com/login");
 
   const popup = await openPopup(context, page);
   await expect.poll(popup.firstRowText).toContain("alice");
@@ -109,9 +109,9 @@ test("passes over a transparent decoy field for the visible one", async ({
 test("refuses to fill a password field another element covers", async ({
   context,
 }) => {
-  await serve(context, { "http://example.com/**": COVERED_FORM });
+  await serve(context, { "https://example.com/**": COVERED_FORM });
   const page = await context.newPage();
-  await page.goto("http://example.com/login");
+  await page.goto("https://example.com/login");
 
   const popup = await openPopup(context, page);
   await expect.poll(popup.firstRowText).toContain("alice");
@@ -126,11 +126,11 @@ test("refuses to fill a password field another element covers", async ({
 
 test("fills a login form inside a same-origin iframe", async ({ context }) => {
   await serve(context, {
-    "http://example.com/login": IFRAME("http://example.com/frame"),
-    "http://example.com/frame": LOGIN_FORM,
+    "https://example.com/login": IFRAME("https://example.com/frame"),
+    "https://example.com/frame": LOGIN_FORM,
   });
   const page = await context.newPage();
-  await page.goto("http://example.com/login");
+  await page.goto("https://example.com/login");
   const frame = page.frameLocator("#frame");
   await expect(frame.locator("#password")).toBeVisible();
 
@@ -146,11 +146,11 @@ test("never fills a cross-origin iframe the secret does not match", async ({
   context,
 }) => {
   await serve(context, {
-    "http://example.com/login": IFRAME("http://evil.test/frame"),
-    "http://evil.test/frame": LOGIN_FORM,
+    "https://example.com/login": IFRAME("https://evil.test/frame"),
+    "https://evil.test/frame": LOGIN_FORM,
   });
   const page = await context.newPage();
-  await page.goto("http://example.com/login");
+  await page.goto("https://example.com/login");
   const frame = page.frameLocator("#frame");
   await expect(frame.locator("#password")).toBeVisible();
 
@@ -173,16 +173,16 @@ test("refuses to fill after the tab navigated to another site", async ({
   context,
 }) => {
   await serve(context, {
-    "http://example.com/**": LOGIN_FORM,
-    "http://evil.test/**": LOGIN_FORM,
+    "https://example.com/**": LOGIN_FORM,
+    "https://evil.test/**": LOGIN_FORM,
   });
   const page = await context.newPage();
-  await page.goto("http://example.com/login");
+  await page.goto("https://example.com/login");
 
   const popup = await openPopup(context, page);
   await expect.poll(popup.firstRowText).toContain("alice");
 
-  await page.goto("http://evil.test/login");
+  await page.goto("https://evil.test/login");
   await popup.clickFirstRow();
 
   await expect.poll(popup.status).toMatch(/^The page changed/);
@@ -193,9 +193,9 @@ test("refuses to fill after the tab navigated to another site", async ({
 test("never lists a secret whose policy keeps it out of the browser", async ({
   context,
 }) => {
-  await serve(context, { "http://example.com/**": LOGIN_FORM });
+  await serve(context, { "https://example.com/**": LOGIN_FORM });
   const page = await context.newPage();
-  await page.goto("http://example.com/login");
+  await page.goto("https://example.com/login");
 
   const popup = await openPopup(context, page);
   await expect.poll(popup.firstRowText).toContain("alice");
@@ -206,9 +206,9 @@ test("never lists a secret whose policy keeps it out of the browser", async ({
 test("asks before filling a secret whose policy asks for confirmation", async ({
   context,
 }) => {
-  await serve(context, { "http://confirm.test/**": LOGIN_FORM });
+  await serve(context, { "https://confirm.test/**": LOGIN_FORM });
   const page = await context.newPage();
-  await page.goto("http://confirm.test/login");
+  await page.goto("https://confirm.test/login");
 
   const popup = await openPopup(context, page);
   await expect.poll(popup.firstRowText).toContain("dave");
@@ -230,9 +230,9 @@ test("asks before filling a secret whose policy asks for confirmation", async ({
 test("warns that the page looks like a site the store holds a login for", async ({
   context,
 }) => {
-  await serve(context, { "http://examp1e.com/**": LOGIN_FORM });
+  await serve(context, { "https://examp1e.com/**": LOGIN_FORM });
   const page = await context.newPage();
-  await page.goto("http://examp1e.com/login");
+  await page.goto("https://examp1e.com/login");
 
   const popup = await openPopup(context, page);
   await expect
@@ -246,9 +246,9 @@ test("warns that the page looks like a site the store holds a login for", async 
 test("shows that it is waiting while a reveal decrypts slowly", async ({
   context,
 }) => {
-  await serve(context, { "http://slow.test/**": LOGIN_FORM });
+  await serve(context, { "https://slow.test/**": LOGIN_FORM });
   const page = await context.newPage();
-  await page.goto("http://slow.test/login");
+  await page.goto("https://slow.test/login");
 
   const popup = await openPopup(context, page);
   await expect.poll(popup.status).toBe("No matches for slow.test.");
