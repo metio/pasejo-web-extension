@@ -274,6 +274,7 @@ async function setUp({
   popup.state.store = null;
   popup.state.stores = [];
   popup.state.protocolOk = false;
+  popup.state.protocolVersion = null;
   popup.state.filling = false;
   popup.state.refreshing = false;
   return { api, popup };
@@ -375,8 +376,9 @@ describe("popup.js", () => {
   });
 
   describe("isCompatibleProtocol", () => {
-    it("accepts version 3 and version 2, which lacks only policy refusals", async () => {
+    it("accepts version 4, version 3 and version 2, which lacks only policy refusals", async () => {
       const { popup } = await setUp();
+      expect(popup.isCompatibleProtocol(4)).toBe(true);
       expect(popup.isCompatibleProtocol(3)).toBe(true);
       expect(popup.isCompatibleProtocol(2)).toBe(true);
     });
@@ -385,7 +387,7 @@ describe("popup.js", () => {
       const { popup } = await setUp();
       expect(popup.isCompatibleProtocol(0)).toBe(false);
       expect(popup.isCompatibleProtocol(1)).toBe(false);
-      expect(popup.isCompatibleProtocol(4)).toBe(false);
+      expect(popup.isCompatibleProtocol(5)).toBe(false);
       expect(popup.isCompatibleProtocol(99)).toBe(false);
     });
 
@@ -1745,6 +1747,7 @@ describe("popup.js", () => {
       const stores = await popup.loadStores();
       expect(stores).toEqual([{ name: "personal", default: true }]);
       expect(popup.state.protocolOk).toBe(true);
+      expect(popup.state.protocolVersion).toBe(3);
     });
 
     it("defaults to [] when the host returns no stores field", async () => {
@@ -1793,7 +1796,7 @@ describe("popup.js", () => {
       // trailing number reads as a clause ("extension speaks protocol
       // 1") rather than a sentence fragment ("extension speaks 1").
       expect(popup.elements.status.textContent).toMatch(
-        /extension speaks protocol 3/,
+        /extension speaks protocol 4/,
       );
     });
 
@@ -1854,6 +1857,21 @@ describe("popup.js", () => {
       });
       expect(popup.elements.results.children.length).toBe(1);
       expect(popup.elements.results.textContent).toMatch(/alice/);
+    });
+
+    it("sends the page's origin to a host of protocol version 4", async () => {
+      const { api, popup } = await setUp();
+      popup.state.domain = "example.com";
+      popup.state.page = { tabId: 7, origin: "http://example.com", hostname: "example.com" };
+      popup.state.protocolVersion = 4;
+      popup.state.store = "personal";
+      api.runtime.sendMessage.mockResolvedValueOnce({ ok: true, response: { results: [] } });
+      await popup.runQuery();
+      expect(api.runtime.sendMessage).toHaveBeenCalledWith({
+        type: "query",
+        origin: "http://example.com",
+        store: "personal",
+      });
     });
 
     it("renders 'No matches' for an empty result list", async () => {
@@ -3660,6 +3678,24 @@ describe("popup.js", () => {
       expect(popup.elements.status.textContent).toBe("Filled example.com/alice.");
     });
 
+    it("names the page by its origin when the host speaks protocol version 4", async () => {
+      const { api, popup } = await setUp();
+      stubHost(api);
+      stubFrames(api, [
+        { frameId: 0, fill: { ok: true, filled: { username: true, password: true } } },
+      ]);
+      popup.state.protocolVersion = 4;
+      await popup.fillIntoActiveTab(match);
+      expect(revealRequests(api)).toEqual([
+        {
+          type: "reveal",
+          store: "personal",
+          name: "example.com/alice",
+          origin: "https://example.com",
+        },
+      ]);
+    });
+
     it("never reveals while listing matches", async () => {
       const { api, popup } = await setUp();
       stubHost(api, { results: { "example.com": [match] } });
@@ -4135,6 +4171,60 @@ describe("popup.js", () => {
         );
       }
       expect(api.runtime.sendMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks the host about a frame on http of an https page's host by its origin", async () => {
+      const { api, popup } = await setUp();
+      popup.state.protocolVersion = 4;
+      api.runtime.sendMessage = vi.fn(async () => ({ ok: true, response: { results: [] } }));
+      const allowed = await popup.frameMatchesCredential(
+        { origin: "http://example.com" },
+        match,
+        PAGE,
+        new Map(),
+      );
+      expect(allowed).toBe(false);
+      expect(api.runtime.sendMessage).toHaveBeenCalledWith({
+        type: "query",
+        origin: "http://example.com",
+        store: "personal",
+      });
+    });
+
+    it("never fills a frame on http with a URL stored for https unasked", async () => {
+      const { api, popup } = await setUp();
+      api.runtime.sendMessage = vi.fn(async () => ({ ok: true, response: { results: [] } }));
+      const page = { tabId: 7, origin: "http://example.com", hostname: "example.com" };
+      expect(
+        await popup.frameMatchesCredential(
+          { origin: "http://login.example.com" },
+          { ...match, url: "https://login.example.com" },
+          page,
+          new Map(),
+        ),
+      ).toBe(false);
+      expect(
+        await popup.frameMatchesCredential(
+          { origin: "http://login.example.com" },
+          { ...match, url: "http://login.example.com" },
+          page,
+          new Map(),
+        ),
+      ).toBe(true);
+    });
+
+    it("allows a frame on https of a page on http of the same host", async () => {
+      const { api, popup } = await setUp();
+      const page = { tabId: 7, origin: "http://example.com", hostname: "example.com" };
+      expect(
+        await popup.frameMatchesCredential(
+          { origin: "https://example.com" },
+          match,
+          page,
+          new Map(),
+        ),
+      ).toBe(true);
+      expect(api.runtime.sendMessage).not.toHaveBeenCalled();
     });
   });
 

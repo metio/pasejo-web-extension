@@ -648,13 +648,16 @@ Pin the extension to the toolbar so the popup is one click away.
   the results list and the `(answered/total)` progress counter
   update store by store, so a YubiKey-blocked store doesn't gate
   the others on screen either. The extension and the host negotiate
-  on `protocol_version` (currently `2`) and refuse to operate if
-  the two sides disagree.
+  on `protocol_version` (currently `4`; hosts of versions 2, 3 and 4
+  are accepted) and refuse to operate if the two sides disagree.
 * When the user opens the popup, the extension sends a `query` request
-  with the active tab's hostname and renders the returned matches,
-  which carry metadata only.
+  with the active tab's origin (its hostname to a host older than
+  version 4) and renders the returned matches, which carry metadata
+  only. The origin carries the page's scheme, so the host never offers
+  a credential stored for `https://`, or stored without a scheme, to a
+  page served over `http://`.
 * When the user picks a match, the popup sends a `reveal` request for
-  that store, secret name and hostname. It does so once per fill, after
+  that store, secret name and origin. It does so once per fill, after
   the tab and frame checks, right before the first frame that may
   receive the credential gets it.
 * Filling a credential injects `content/fill.js` into every frame of
@@ -695,6 +698,8 @@ or to `pasejo browser host`.
 
 * Open the popup on an HTTPS page whose host matches a stored secret.
   Expect the matching secret(s) to appear within ~1 s.
+* Open the popup on the `http://` version of a page whose secret is
+  stored for `https://`. Expect no match for that secret.
 * Switch to a different store in the dropdown. Expect the results list
   to re-query.
 * Click the "Refresh" button. Expect the dropdown and results list to

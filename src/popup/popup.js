@@ -43,6 +43,11 @@ const state = {
   // Multi-store fan-out skips the per-call check, so we record the
   // outcome of the one call that did check.
   protocolOk: false,
+  // The `protocol_version` the host reported in its last `list_stores`
+  // reply, or null before one arrived. From version 4 the host takes the
+  // page's origin, which carries the scheme it needs to refuse a
+  // credential stored for https on a page served over http.
+  protocolVersion: null,
   // Guard against a double-click on a result row sending two fill
   // requests. Cleared on failure paths and when a fill leaves a code on
   // the row for the user to read; a success that closes the popup
@@ -242,7 +247,20 @@ async function loadStores() {
     return null;
   }
   state.protocolOk = true;
+  state.protocolVersion = reply.protocol_version;
   return reply.stores ?? [];
+}
+
+// The field naming the page a `query` or `reveal` is for: the origin
+// (`https://example.com`) for a host of protocol version 4 or later, the
+// bare hostname for an older one, which takes nothing else.
+function pageTarget(origin, hostname) {
+  return state.protocolVersion >= 4 ? { origin } : { domain: hostname };
+}
+
+// The page the popup was opened on, as `pageTarget` names it.
+function statePageTarget() {
+  return pageTarget(state.page?.origin, state.domain);
 }
 
 function isCompatibleProtocol(version) {
@@ -595,7 +613,7 @@ async function runQuery() {
     try {
       reply = await sendBackground({
         type: "query",
-        domain: state.domain,
+        ...statePageTarget(),
         store: state.store,
       });
     } catch (err) {
@@ -889,7 +907,7 @@ function streamMultiStoreBatch(generation, onResult) {
       port.postMessage({
         action: "start",
         requests: state.stores.map((entry) => ({
-          domain: state.domain,
+          ...statePageTarget(),
           store: entry.name,
         })),
       });
@@ -1049,7 +1067,8 @@ function showRevealedOtp(row, credential, filled) {
 
 // Asks the host to release `match`'s credential for the page the popup
 // opened on. The host decrypts the store again and re-runs its matcher
-// for `page.hostname`, so a secret that does not match the page is
+// for the page (its origin, or `page.hostname` for a host older than
+// protocol version 4), so a secret that does not match the page is
 // refused there. Resolves `{credential}`, `{hostError}` with the host's
 // error envelope, or `{transportError}` with a message.
 async function revealCredential(match, page) {
@@ -1059,7 +1078,7 @@ async function revealCredential(match, page) {
       type: "reveal",
       store: match.store,
       name: match.name,
-      domain: page.hostname,
+      ...pageTarget(page.origin, page.hostname),
     });
   } catch (err) {
     return { transportError: err.message };
@@ -1514,6 +1533,17 @@ function originHostname(origin) {
   return activeHostname(origin);
 }
 
+// Whether `origin` is served over https.
+function isSecureOrigin(origin) {
+  return /^https:\/\//i.test(origin);
+}
+
+// Whether a stored URL field names `http://` explicitly: the only kind of
+// URL the host offers to a page served over plain http.
+function isStoredForHttp(value) {
+  return typeof value === "string" && /^\s*http:\/\//i.test(value);
+}
+
 // The host part of a stored URL field the way the host extracts it: a
 // value without a scheme is read as `http://<value>`. Null when it does
 // not parse.
@@ -1535,39 +1565,45 @@ function storedUrlHostname(value) {
 // for a name match. The popup bundles no public-suffix list, so beyond
 // the two cases it can decide alone it asks the host:
 //
-// * the frame's host is `page.hostname`: the host matched this secret
-//   against exactly that host to produce the result row;
-// * the frame's host is the host of the secret's stored URL: an exact
-//   host match;
-// * anything else: query the host for the frame's host in the match's
-//   store and require the same secret among the results.
+// * the frame's host is `page.hostname` and the frame is served no less
+//   securely than the page: the host matched this secret against exactly
+//   that host to produce the result row;
+// * the frame's host is the host of the secret's stored URL, and the
+//   frame is on https or the URL names http: an exact host match the
+//   host would not refuse as a scheme downgrade;
+// * anything else: query the host for the frame in the match's store and
+//   require the same secret among the results.
 //
-// `lookups` caches the host's verdict per frame host for one fill.
+// `lookups` caches the host's verdict per frame origin for one fill.
 async function frameMatchesCredential(frame, match, page, lookups) {
   const hostname = originHostname(frame.origin);
   if (hostname === null) {
     return false;
   }
-  if (hostname === page.hostname) {
+  const secure = isSecureOrigin(frame.origin);
+  if (hostname === page.hostname && (secure || !isSecureOrigin(page.origin))) {
     return true;
   }
-  if (hostname === storedUrlHostname(match.url)) {
+  if (
+    hostname === storedUrlHostname(match.url) &&
+    (secure || isStoredForHttp(match.url))
+  ) {
     return true;
   }
-  if (!lookups.has(hostname)) {
-    lookups.set(hostname, hostMatchesSecret(hostname, match));
+  if (!lookups.has(frame.origin)) {
+    lookups.set(frame.origin, hostMatchesSecret(frame.origin, hostname, match));
   }
-  return lookups.get(hostname);
+  return lookups.get(frame.origin);
 }
 
 // Asks the host whether `match` (same store, same secret name) is among
-// its results for `hostname`. Any failure counts as no.
-async function hostMatchesSecret(hostname, match) {
+// its results for the frame on `origin`. Any failure counts as no.
+async function hostMatchesSecret(origin, hostname, match) {
   let reply;
   try {
     reply = await sendBackground({
       type: "query",
-      domain: hostname,
+      ...pageTarget(origin, hostname),
       store: match.store ?? null,
     });
   } catch (_) {

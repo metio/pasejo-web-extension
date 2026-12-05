@@ -86,13 +86,17 @@
     // the two-step release: a `query` answers with metadata only and a
     // `reveal` releases one credential for one domain. Version 3 adds the
     // `policy_forbidden` error, whose `policy` object names the
-    // organization policy that refused the request.
-    PROTOCOL_VERSION: 3,
+    // organization policy that refused the request. Version 4 names the
+    // page of a `query` or `reveal` by its origin instead of its host, so
+    // the host can refuse a credential stored for https on a page served
+    // over http.
+    PROTOCOL_VERSION: 4,
 
     // Every `protocol_version` the extension operates against; it refuses
     // any other host. Version 3 only adds an error kind, so a host of
-    // version 2 is still understood in full.
-    SUPPORTED_PROTOCOL_VERSIONS: Object.freeze([2, 3]),
+    // version 2 is still understood in full; a host older than version 4
+    // is sent the page's host instead of its origin.
+    SUPPORTED_PROTOCOL_VERSIONS: Object.freeze([2, 3, 4]),
 
     // Storage key + helpers for the per-host remembered store (defined
     // above).

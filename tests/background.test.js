@@ -450,6 +450,38 @@ describe("background.js", () => {
       expect(reply).toEqual({ ok: true, response: { results: [] } });
     });
 
+    it("forwards the page origin a protocol-4 popup names instead of a domain", async () => {
+      const queryReply = invokeBackgroundListener(api, {
+        type: "query",
+        origin: "http://example.com",
+        store: "personal",
+      });
+      const queryPort = lastConnectedPort(api);
+      expect(queryPort.postMessage.mock.calls[0][0]).toStrictEqual({
+        action: "query",
+        origin: "http://example.com",
+        domain: undefined,
+        store: "personal",
+      });
+      queryPort.__emitMessage({ results: [] });
+      await queryReply;
+      const revealReply = invokeBackgroundListener(api, {
+        type: "reveal",
+        store: "personal",
+        name: "alice",
+        origin: "https://example.com",
+      });
+      const revealPort = lastConnectedPort(api);
+      expect(JSON.parse(JSON.stringify(revealPort.postMessage.mock.calls[0][0]))).toEqual({
+        action: "reveal",
+        store: "personal",
+        name: "alice",
+        origin: "https://example.com",
+      });
+      revealPort.__emitMessage({ error: "not_matched" });
+      await revealReply;
+    });
+
     it("defaults the `store` field to null when caller omits it", async () => {
       const replyPromise = invokeBackgroundListener(api, {
         type: "query",
