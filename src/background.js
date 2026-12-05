@@ -563,6 +563,7 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case "query": {
       sendNativeRequest({
         action: ACTION.Query,
+        origin: message.origin,
         domain: message.domain,
         store: message.store ?? null,
       })
@@ -571,12 +572,14 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
     }
     case "reveal": {
-      // Only the three fields the host re-checks are forwarded: the host
-      // releases the credential when `name` in `store` matches `domain`.
+      // Only the fields the host re-checks are forwarded: the host
+      // releases the credential when `name` in `store` matches the page,
+      // named by `origin` (protocol version 4) or `domain` (older hosts).
       sendNativeRequest({
         action: ACTION.Reveal,
         store: message.store,
         name: message.name,
+        origin: message.origin,
         domain: message.domain,
       })
         .then((response) => sendResponse({ ok: true, response }))
@@ -646,6 +649,7 @@ api.runtime.onConnect.addListener((streamPort) => {
     const requests = (Array.isArray(message.requests) ? message.requests : [])
       .map((r) => ({
         action: ACTION.Query,
+        origin: r.origin,
         domain: r.domain,
         store: r.store ?? null,
       }));
