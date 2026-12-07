@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   checks:
-    uses: metio/ci/.github/workflows/baseline.yml@481c52330329f9256f7f3d895da0ff54ede66603 # 2026.11.23065533
+    uses: metio/ci/.github/workflows/baseline.yml@4606236fd6c0f96ed935768cdac76498c02f8c4e # 2026.12.7081219
   baseline:
     name: Baseline
     needs: [checks]
