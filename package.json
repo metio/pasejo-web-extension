@@ -19,7 +19,7 @@
     "model:verify": "quint verify model/extension.qnt --main extension --invariant allInvariants --max-steps 4"
   },
   "devDependencies": {
-    "@informalsystems/quint": "^0.33.1",
+    "@informalsystems/quint": "^0.35.0",
     "@playwright/test": "^1.65.1",
     "@vitest/coverage-v8": "^5.1.2",
     "happy-dom": "^21.0.0",
