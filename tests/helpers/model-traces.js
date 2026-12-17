@@ -29,6 +29,7 @@ export const SCENARIOS = [
   "refusedReveal",
   "answeredStream",
   "abandonedStream",
+  "replacedStream",
 ];
 
 const MAX_STEPS = 40;
