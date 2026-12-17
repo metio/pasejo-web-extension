@@ -43,23 +43,29 @@
       rankPasswordInputs(allInputs),
       refusals,
     );
+    // A one-time code can sit on the same page as the credentials or on
+    // a standalone 2FA step. Its field is chosen before the username's,
+    // because a code field is often labelled with words that also hint
+    // at a username ("Code sent to your email", `login_otp`); its
+    // refusals still rank after the username's.
+    const otpRefusals = [];
+    const otpInput = otp
+      ? firstFillable(rankOtpInputs(allInputs), otpRefusals)
+      : null;
     // Without a password field the page is the first step of a
     // multi-step login (email page → password page): the username goes
     // in alone and `password: false` tells the popup to have the user
     // reopen it on the next page.
     const usernameInput = username
       ? firstFillable(
-          passwordInput
+          (passwordInput
             ? rankUsernameInputsFor(passwordInput, allInputs)
-            : rankStandaloneUsernameInputs(allInputs),
+            : rankStandaloneUsernameInputs(allInputs)
+          ).filter((el) => el !== otpInput),
           refusals,
         )
       : null;
-    // A one-time code can sit on the same page as the credentials or on
-    // a standalone 2FA step.
-    const otpInput = otp
-      ? firstFillable(rankOtpInputs(allInputs), refusals)
-      : null;
+    refusals.push(...otpRefusals);
     if (!passwordInput && !usernameInput && !otpInput) {
       if (refusals.length > 0) {
         return { refused: refusals[0] };
@@ -465,7 +471,9 @@
 
   function looksLikeUsername(el) {
     const type = el.type.toLowerCase();
-    if (!USERNAME_TYPES.has(type)) {
+    // A field the page marks as a one-time code never takes a username,
+    // whatever else its attributes say.
+    if (!USERNAME_TYPES.has(type) || el.autocomplete === "one-time-code") {
       return false;
     }
     const haystack = [
