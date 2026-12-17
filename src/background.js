@@ -115,10 +115,19 @@ const ACTION_VALIDATORS = {
     if (response.stores !== undefined && !Array.isArray(response.stores)) {
       throw new Error("`stores` is not an array");
     }
+    for (const store of response.stores ?? []) {
+      requireFields(store, "stores[]", ["name"]);
+      if (store.default !== undefined && typeof store.default !== "boolean") {
+        throw new Error("`stores[].default` is not a boolean");
+      }
+    }
   },
   [ACTION.Query](response) {
     if (response.results !== undefined && !Array.isArray(response.results)) {
       throw new Error("`results` is not an array");
+    }
+    for (const result of response.results ?? []) {
+      requireFields(result, "results[]", ["name", "store"]);
     }
     // Present only when nothing matched: the stored domains the queried
     // one resembles, which the popup names in its warning.
