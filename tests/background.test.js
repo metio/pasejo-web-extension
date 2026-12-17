@@ -14,6 +14,7 @@ import { loadClassicScript } from "./helpers/load-script.js";
 import {
   invokeBackgroundListener,
   makeApiMock,
+  POPUP_SENDER,
 } from "./helpers/mock-api.js";
 
 // Returns the listener-captured port (created by the first
@@ -662,6 +663,66 @@ describe("background.js", () => {
     });
   });
 
+  describe("callers of the credential actions", () => {
+    // A content script in a web page shares runtime.onMessage and
+    // runtime.onConnect with the popup; the browser stamps its sender with
+    // the tab, the frame and the page's URL.
+    const CONTENT_SENDER = Object.freeze({
+      id: "pasejo-test",
+      tab: { id: 7 },
+      frameId: 0,
+      url: "https://evil.test/",
+      origin: "https://evil.test",
+    });
+
+    it.each([
+      ["query", { type: "query", origin: "https://bank.example", store: "s" }],
+      ["reveal", { type: "reveal", store: "s", name: "n", origin: "https://bank.example" }],
+      ["list_stores", { type: "list_stores" }],
+    ])("refuses %s from a content script", async (_, message) => {
+      const reply = await invokeBackgroundListener(api, message, CONTENT_SENDER);
+      expect(reply).toEqual({ ok: false, error: "sender is not a page of the extension" });
+      expect(api.runtime.connectNative).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["no sender", null],
+      ["another extension", { id: "other", url: "chrome-extension://other/popup.html" }],
+      ["a sender without a URL", { id: "pasejo-test" }],
+      ["a web page claiming the extension's id", { ...CONTENT_SENDER, tab: undefined }],
+    ])("refuses reveal from %s", async (_, sender) => {
+      const reply = await invokeBackgroundListener(
+        api,
+        { type: "reveal", store: "s", name: "n", origin: "https://bank.example" },
+        sender,
+      );
+      expect(reply.ok).toBe(false);
+      expect(api.runtime.connectNative).not.toHaveBeenCalled();
+    });
+
+    it("answers list_stores from the options page", async () => {
+      const reply = invokeBackgroundListener(api, { type: "list_stores" }, {
+        id: "pasejo-test",
+        url: "chrome-extension://pasejo-test/options/options.html",
+      });
+      lastConnectedPort(api).__emitMessage({ protocol_version: 1, stores: [] });
+      expect(await reply).toEqual({ ok: true, response: expect.any(Object) });
+    });
+
+    it("refuses a query_multi_stream port from a content script", () => {
+      const port = api.__connectFromContent("query_multi_stream", CONTENT_SENDER);
+      const messages = [];
+      port.onMessage.addListener((msg) => messages.push(msg));
+      port.postMessage({
+        action: "start",
+        requests: [{ origin: "https://bank.example", store: "s" }],
+      });
+      expect(api.runtime.connectNative).not.toHaveBeenCalled();
+      expect(messages).toEqual([]);
+      expect(api.__streamPairs.at(-1).backgroundPort.disconnect).toHaveBeenCalled();
+    });
+  });
+
   describe("disconnect after a successful reply", () => {
     it("does not re-resolve the listener call", async () => {
       const replyPromise = invokeBackgroundListener(api, {
@@ -1004,6 +1065,7 @@ describe("background.js", () => {
       let messageListener;
       const streamPort = {
         name: "query_multi_stream",
+        sender: POPUP_SENDER,
         onMessage: {
           addListener: vi.fn((l) => {
             messageListener = l;
@@ -1061,6 +1123,7 @@ describe("background.js", () => {
       let messageListener;
       const streamPort = {
         name: "query_multi_stream",
+        sender: POPUP_SENDER,
         onMessage: {
           addListener: vi.fn((l) => {
             messageListener = l;

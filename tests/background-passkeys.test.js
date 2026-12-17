@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadClassicScript } from "./helpers/load-script.js";
-import { makeApiMock, makePortMock } from "./helpers/mock-api.js";
+import { makeApiMock, makePortMock, POPUP_SENDER } from "./helpers/mock-api.js";
 
 const ORIGIN = "https://login.example.com";
 const TOP = Object.freeze({ frameId: 0, origin: ORIGIN });
@@ -809,7 +809,7 @@ describe("background.js passkeys", () => {
       });
       const [listener] = api.__onMessageListeners;
       const reply = await new Promise((resolve) =>
-        listener({ type: "list_stores" }, {}, resolve),
+        listener({ type: "list_stores" }, POPUP_SENDER, resolve),
       );
       expect(reply.response).toEqual({
         error: "decode_error",

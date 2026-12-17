@@ -37,6 +37,14 @@ function getMessage(key, substitutions) {
   });
 }
 
+// The sender the browser stamps on a message or port from the popup: a
+// page of the extension, outside any tab.
+export const POPUP_SENDER = Object.freeze({
+  id: "pasejo-test",
+  url: "chrome-extension://pasejo-test/popup/popup.html",
+  origin: "chrome-extension://pasejo-test",
+});
+
 // Builds a fresh in-memory mock of the WebExtensions `chrome` /
 // `browser` API surface that the extension touches. Each call returns a
 // brand-new mock so tests don't share state. The returned object is
@@ -85,6 +93,7 @@ export function makeApiMock() {
       // popup-facing half.
       connect: vi.fn((options = {}) => {
         const pair = makePortPair(options.name);
+        pair.backgroundPort.sender = POPUP_SENDER;
         streamPairs.push(pair);
         for (const listener of onConnectListeners) {
           listener(pair.backgroundPort);
@@ -245,13 +254,14 @@ function makePortPair(name = "") {
 // on the popup→background channel and returns the response synchronously
 // when the listener decides not to defer, or the Promise of the response
 // when the listener returns `true` (asks the channel to stay open).
-export function invokeBackgroundListener(api, message) {
+// The message comes from the popup unless `sender` names another one.
+export function invokeBackgroundListener(api, message, sender = POPUP_SENDER) {
   const [listener] = api.__onMessageListeners;
   if (!listener) {
     throw new Error("background listener was never registered");
   }
   return new Promise((resolve) => {
-    const kept = listener(message, { id: "test" }, resolve);
+    const kept = listener(message, sender, resolve);
     if (kept !== true) {
       // Listener replied synchronously through `sendResponse`; in that
       // case `resolve` has already been invoked.
