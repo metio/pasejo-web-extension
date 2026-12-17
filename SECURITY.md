@@ -87,6 +87,13 @@ a known property of the design, not a vulnerability.
   with the user-verified flag cleared, so a website that requires user
   verification refuses the assertion; the extension passes such
   requests to the browser instead.
+* **Only the extension's own pages can search or reveal.** The
+  background answers `query`, `reveal`, the store list and the
+  multi-store search stream only when the browser-stamped sender is a
+  page of the extension, such as the popup or the options page. The
+  content scripts it injects into web pages share the same message
+  channel, and a compromised page renderer can send whatever they could;
+  such a sender is refused, whatever origin its message names.
 * **Pages cannot trigger a fill.** The injected fill script listens
   only on the `pasejo-frame` port it opens to the popup; there is no
   `onMessage` or `onMessageExternal` handler a page could reach. Every

@@ -549,13 +549,36 @@ function streamNativeBatch(streamPort, requests) {
   }
 }
 
-// The popup is the only caller; it sends typed requests and awaits the
+// Content scripts share `runtime.onMessage` and `runtime.onConnect`
+// with the extension's own pages, and a compromised renderer of a web page
+// can send whatever a content script there could, naming any origin in
+// the message body. Only the popup and the options page ask for
+// credentials and store names, so those requests are served only to a
+// sender whose URL is a page of this extension. The browser stamps
+// `sender.url` with the sending frame's document URL, which a web page
+// cannot make an extension URL; `sender.tab` is left out of the check
+// because an options page shown inside a tab carries one.
+const EXTENSION_PAGE_ACTIONS = new Set(["query", "reveal", "list_stores"]);
+
+function isExtensionPage(sender) {
+  return (
+    sender?.id === api.runtime.id &&
+    typeof sender.url === "string" &&
+    sender.url.startsWith(api.runtime.getURL(""))
+  );
+}
+
+// The popup and the options page send typed requests and await the
 // host's reply. Returning a Promise from the listener tells Firefox to
 // keep the channel open; for Chromium we additionally return `true` so
 // `sendResponse` stays usable until we call it.
 api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") {
     sendResponse({ ok: false, error: "invalid message" });
+    return false;
+  }
+  if (EXTENSION_PAGE_ACTIONS.has(message.type) && !isExtensionPage(sender)) {
+    sendResponse({ ok: false, error: "sender is not a page of the extension" });
     return false;
   }
 
@@ -624,6 +647,10 @@ api.runtime.onConnect.addListener((streamPort) => {
   if (streamPort.name !== STREAM_PORT_NAME) {
     // Ports we didn't open belong to other listeners (today there are
     // none). Ignore silently so we don't claim a name we don't own.
+    return;
+  }
+  if (!isExtensionPage(streamPort.sender)) {
+    safeDisconnectPort(streamPort);
     return;
   }
   let started = false;
