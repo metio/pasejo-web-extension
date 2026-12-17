@@ -51,7 +51,10 @@ const state = {
   // Guard against a double-click on a result row sending two fill
   // requests. Cleared on failure paths and when a fill leaves a code on
   // the row for the user to read; a success that closes the popup
-  // leaves it `true` until the popup is gone.
+  // leaves it `true` until the popup is gone. Set and cleared only
+  // through `beginFill` / `endFill`: while it is true the store
+  // dropdown and Refresh are disabled and `runQuery` waits, so nothing
+  // replaces the row the fill shows a released one-time code on.
   filling: false,
   // Guard against a rapid second Refresh click sneaking in before
   // `disabled = true` takes effect on the in-flight click. A queued
@@ -578,11 +581,22 @@ function policyRefusalCopy(policy) {
 }
 
 async function runQuery() {
+  // Emptying the results list would detach the row a running fill
+  // shows its released one-time code on. A query that reaches this
+  // point during a fill (a Refresh whose store roster arrived after
+  // the fill began) runs once the fill has ended.
+  while (state.filling) {
+    await fillEnded();
+  }
   // Snapshot the generation up front: every side effect below first
   // re-reads `state.queryGeneration` and bails when it no longer
   // matches. Stops a slower first query from clobbering a fresher
   // second query that came in via the change / refresh handler.
   const generation = ++state.queryGeneration;
+  // The superseded query's stream would otherwise keep its native host,
+  // and any security-key prompt that host raised, alive until the
+  // background's per-request timeout.
+  closeActiveStream();
   closeConfirmation();
   clearLookalikeWarning();
   elements.results.replaceChildren();
@@ -664,12 +678,13 @@ async function runMultiStoreQuery(generation) {
   let answered = 0;
 
   const setSearchingStatus = () => {
-    // `streamMultiStoreBatch` gates every callback dispatch on
-    // `generation === state.queryGeneration`, and the synchronous
-    // initial call below runs before any reentrant runQuery can
-    // bump the generation. So this helper assumes the current
-    // generation; the canonical stale-suppression check lives in
-    // the stream consumer rather than at every status update site.
+    // `streamMultiStoreBatch` calls back only while its query is the
+    // current one: a fresher query closes the stream and settles its
+    // slots without reporting them before it starts. The synchronous
+    // initial call below runs before any reentrant runQuery can bump
+    // the generation. So this helper assumes the current generation;
+    // the stale-suppression lives in the stream consumer rather than
+    // at every status update site.
     setStatus(t("statusSearchingProgress", state.domain, answered, total));
   };
   // Emit the initial progress line synchronously so the user sees
@@ -787,6 +802,51 @@ function clearLookalikeWarning() {
   elements.warning.hidden = true;
 }
 
+// Disconnects the multi-store stream the latest query opened and
+// settles its batch, or null when that query opened none. The
+// background tears the native port down when the stream port
+// disconnects.
+let closeStream = null;
+
+function closeActiveStream() {
+  closeStream?.();
+  closeStream = null;
+}
+
+// Resolvers of the `runQuery` calls waiting for the running fill.
+let fillWaiters = [];
+
+function beginFill() {
+  state.filling = true;
+  syncQueryControls();
+}
+
+function endFill() {
+  state.filling = false;
+  syncQueryControls();
+  const waiters = fillWaiters;
+  fillWaiters = [];
+  for (const resolve of waiters) {
+    resolve();
+  }
+}
+
+// Resolves when `endFill` runs next. A fill that closes the popup never
+// ends, and neither does the wait.
+function fillEnded() {
+  return new Promise((resolve) => {
+    fillWaiters.push(resolve);
+  });
+}
+
+// The store dropdown and Refresh start a query that replaces the
+// results list, so neither is usable while a fill runs; Refresh also
+// stays disabled while its own refresh runs.
+function syncQueryControls() {
+  elements.store.disabled = state.filling;
+  elements.refresh.disabled = state.filling || state.refreshing;
+}
+
 // Opens a long-lived port to the background and consumes the streamed
 // per-store replies. Calls `onResult(index, response)` for every
 // `{type:"result"}` message and resolves when the background emits
@@ -881,10 +941,10 @@ function streamMultiStoreBatch(generation, onResult) {
         ) {
           return;
         }
+        // A fresher query closes this stream and settles every slot
+        // first, so a slot still open here belongs to the current query.
         settled.add(message.index);
-        if (generation === state.queryGeneration) {
-          onResult(message.index, message.response);
-        }
+        onResult(message.index, message.response);
         return;
       }
       if (message.type === "done") {
@@ -903,6 +963,15 @@ function streamMultiStoreBatch(generation, onResult) {
     port.onDisconnect.addListener(() => {
       finish();
     });
+    // Closing from the popup side does not fire this side's
+    // `onDisconnect`, so the close settles the batch itself. It runs
+    // after a fresher query bumped the generation, which keeps the
+    // unanswered slots off the screen. Closing a batch that already
+    // ended repeats only idempotent steps.
+    closeStream = () => {
+      finish();
+      safeDisconnect();
+    };
     try {
       port.postMessage({
         action: "start",
@@ -1207,7 +1276,7 @@ async function fillIntoActiveTab(match, row, { confirmed = false } = {}) {
     }
     return;
   }
-  state.filling = true;
+  beginFill();
   // The results were matched against the page the popup opened on.
   // Re-query the active tab and refuse when the user has since switched
   // tabs or the tab navigated to another origin: the credential was
@@ -1215,12 +1284,12 @@ async function fillIntoActiveTab(match, row, { confirmed = false } = {}) {
   const tab = await loadActiveTab();
   if (!tab) {
     setStatus(t("statusNoActiveTab"), "error");
-    state.filling = false;
+    endFill();
     return;
   }
   if (!isSamePage(state.page, tab)) {
     setStatus(t("statusPageChanged"), "error");
-    state.filling = false;
+    endFill();
     return;
   }
   const page = state.page;
@@ -1237,7 +1306,7 @@ async function fillIntoActiveTab(match, row, { confirmed = false } = {}) {
     } else {
       setStatus(t("statusHostUnreachable", failure.transportError), "error");
     }
-    state.filling = false;
+    endFill();
     return;
   }
   const otpSuffix = showRevealedOtp(row, reply.credential, reply.filled)
@@ -1273,7 +1342,7 @@ async function fillIntoActiveTab(match, row, { confirmed = false } = {}) {
       // The user still needs the code shown on the row, so the popup
       // stays open and usable.
       setStatus(`${message}${otpSuffix}`);
-      state.filling = false;
+      endFill();
       return;
     }
     setStatus(message);
@@ -1302,7 +1371,7 @@ async function fillIntoActiveTab(match, row, { confirmed = false } = {}) {
   }
   setStatus(`${t(failure, match.name)}${otpSuffix}`, "error");
   // Failure path: re-enable so the user can try a different match.
-  state.filling = false;
+  endFill();
 }
 
 // Fills the credential `reveal` releases into the tab `page` recorded.
@@ -1762,6 +1831,12 @@ async function main() {
 }
 
 elements.store.addEventListener("change", () => {
+  // A change the browser queued before the dropdown was disabled for a
+  // fill puts the running query's store back instead.
+  if (state.filling) {
+    elements.store.value = state.store;
+    return;
+  }
   state.store = readSelectedStore();
   // Fire-and-forget; the runQuery below doesn't depend on the write.
   rememberStoreForHost(state.domain, state.store);
@@ -1772,18 +1847,19 @@ elements.store.addEventListener("change", () => {
 // otherwise race two `list_stores` + `query` rounds. The `refreshing`
 // flag catches any click that the browser dispatched before the
 // `disabled = true` could take effect (rapid double-click); the
-// `disabled` property doubles as visual feedback.
+// `disabled` property doubles as visual feedback. The `filling` check
+// does the same for a click queued before a fill disabled the button.
 elements.refresh.addEventListener("click", async () => {
-  if (state.refreshing) {
+  if (state.refreshing || state.filling) {
     return;
   }
   state.refreshing = true;
-  elements.refresh.disabled = true;
+  syncQueryControls();
   try {
     await refreshStoresAndQuery();
   } finally {
     state.refreshing = false;
-    elements.refresh.disabled = false;
+    syncQueryControls();
   }
 });
 

@@ -71,6 +71,12 @@ module scenarios {
     val st = s.streams.get(q)
     st.done and st.posted.foldl(false, (found, e) => found or e.outcome == "answer"))
 
-  // A stream was abandoned because its popup closed.
+  // A stream was abandoned because its popup closed or a newer query
+  // replaced it.
   val abandonedStream = s.streams.keys().exists(q => s.streams.get(q).abandoned)
+
+  // A newer query replaced a stream while the popup stayed open.
+  val replacedStream = s.popup.open and s.streams.keys().exists(q =>
+    val st = s.streams.get(q)
+    st.abandoned and st.session == s.popup.session)
 }

@@ -2132,8 +2132,8 @@ describe("popup.js", () => {
       q2Pair.backgroundPort.postMessage({ type: "done" });
       await flushAsync();
       // Now q1's stale stream delivers — these arrive AFTER fresh
-      // results have been painted, so the generation gate must drop
-      // them on the floor.
+      // results have been painted, on a stream q2 closed, so they
+      // must not reach the screen.
       q1Pair.backgroundPort.postMessage({
         type: "result",
         index: 0,
@@ -2234,8 +2234,18 @@ describe("popup.js", () => {
       const q2Pair = api.__streamPairs.at(-1);
       expect(closed).toHaveBeenCalledTimes(1);
       expect(q2Pair.popupPort.disconnect).not.toHaveBeenCalled();
+      // A result the browser had already queued for the closed port
+      // stays off the screen.
+      q1Pair.popupPort.__emitMessage({
+        type: "result",
+        index: 0,
+        response: {
+          results: [{ name: "stale-a", match_kind: "name", score: 0.9 }],
+        },
+      });
       q2Pair.backgroundPort.postMessage({ type: "done" });
       await Promise.all([q1, q2]);
+      expect(popup.elements.results.querySelector(".name")).toBeNull();
     });
 
     it("suppresses the 'Searching…' timer when the generation has moved on", async () => {

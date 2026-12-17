@@ -201,6 +201,37 @@ module extension_test {
       .then(close)
       .expect(s.streams.get(2).abandoned and not(s.native.get(2).open) and s.popup.rows == Set())
 
+  // A newer query closes the stream it replaces, so the host's process
+  // for the abandoned batch goes away; the popup stays open.
+  run newerQueryAbandonsTheStreamTest =
+    start("https://example.com", "fillable")
+      .then(open)
+      .then(choose("all"))
+      .then(choose("work"))
+      .expect(and {
+        s.streams.get(2).abandoned,
+        not(s.native.get(2).open),
+        s.native.get(3).kind == "query",
+        s.native.get(3).open,
+        s.popup.open,
+      })
+
+  // The dropdown is disabled while a fill waits for its reveal, so the
+  // row the fill started from stays listed.
+  run storeChoiceWaitsForTheFillTest =
+    start("https://example.com", "fillable")
+      .then(open)
+      .then(answer(LIST_PORT, "answer"))
+      .then(click("alice", Set(0)))
+      .then(choose("work"))
+      .expect(and {
+        s.nextPort == 3,
+        s.popup.store == "personal",
+        s.popup.rows == Set("alice", "dave"),
+      })
+      .then(answer(2, "answer"))
+      .expect(s.popup.otpShown and s.popup.rows.contains("alice"))
+
   // A reply to a list query that a newer query replaced is ignored.
   run staleListIsIgnoredTest =
     start("https://example.com", "fillable")

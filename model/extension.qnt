@@ -399,14 +399,18 @@ module extension {
     { ...st, popup: { ...st.popup, confirming: "", armed: false } }
 
   // A new dropdown choice: `runQuery` bumps the generation, closes the
-  // prompt, clears the list and queries one store or streams all.
+  // stream of the query it replaces and the prompt, clears the list and
+  // queries one store or streams all. The dropdown is disabled while a
+  // fill runs, so a choice then changes nothing.
   pure def selectStore(st: State, choice: str): State =
-    val popup = { ...st.popup, store: choice, gen: st.popup.gen + 1, rows: Set(), confirming: "", armed: false }
-    val st1 = { ...st, popup: popup }
-    if (choice == "all")
-      val stream = { session: popup.session, gen: popup.gen, domain: pageHost(st), pending: REQUEST_IDS, posted: List(), done: false, abandoned: false }
-      openNative({ ...st1, streams: st.streams.put(st.nextPort, stream) }, newReq("stream", "stream", "", pageHost(st), "", popup))
-    else openNative(st1, newReq("query", "results", choice, pageHost(st), "", popup))
+    if (st.popup.filling) st
+    else
+      val popup = { ...st.popup, store: choice, gen: st.popup.gen + 1, rows: Set(), confirming: "", armed: false }
+      val st1 = { ...abandonStreams(st, st.popup.session), popup: popup }
+      if (choice == "all")
+        val stream = { session: popup.session, gen: popup.gen, domain: pageHost(st), pending: REQUEST_IDS, posted: List(), done: false, abandoned: false }
+        openNative({ ...st1, streams: st1.streams.put(st.nextPort, stream) }, newReq("stream", "stream", "", pageHost(st), "", popup))
+      else openNative(st1, newReq("query", "results", choice, pageHost(st), "", popup))
 
   // ----------------------------------------------------------------- host
 
@@ -486,20 +490,27 @@ module extension {
     val s = st.streams.get(port)
     not(s.done) and not(s.abandoned)
 
-  // ---------------------------------------------------------- environment
-
-  // The popup closes: its port to the background and the frame ports go
-  // away, the background abandons its streams. The host still answers
-  // what it was asked.
-  pure def closePopup(st: State): State =
-    val session = st.popup.session
+  // The popup of `session` disconnects its stream ports, and the
+  // background abandons their streams and closes their native
+  // connections. The host still answers what it was asked.
+  pure def abandonStreams(st: State, session: int): State =
     val abandon = st.streams.keys().filter(q => st.streams.get(q).session == session and streamOpen(st, q))
     {
       ...st,
-      popup: { ...CLOSED_POPUP, session: session },
-      frames: closePorts(st.frames),
       streams: st.streams.keys().mapBy(q => if (abandon.contains(q)) { ...st.streams.get(q), abandoned: true } else st.streams.get(q)),
       native: st.native.keys().mapBy(q => if (abandon.contains(q)) { ...st.native.get(q), open: false } else st.native.get(q)),
+    }
+
+  // ---------------------------------------------------------- environment
+
+  // The popup closes: its port to the background and the frame ports go
+  // away, the background abandons its streams.
+  pure def closePopup(st: State): State =
+    val session = st.popup.session
+    {
+      ...abandonStreams(st, session),
+      popup: { ...CLOSED_POPUP, session: session },
+      frames: closePorts(st.frames),
     }
 
   pure def navigateTab(st: State, origin: str, content: str, keep: bool): State = {
