@@ -99,7 +99,8 @@ describe("background.js passkeys", () => {
 
   // Loads the background against a mock whose native host answers every
   // request through `responder`. A responder returning an Error
-  // disconnects the port instead, as a host that dies does.
+  // disconnects the port instead, as a host that dies does; one returning
+  // a promise answers once the promise resolves.
   function load({ responder = () => LISTING, setup = () => {} } = {}) {
     api = makeApiMock();
     globalThis.chrome = api;
@@ -108,14 +109,19 @@ describe("background.js passkeys", () => {
       const port = makePortMock();
       port.postMessage = vi.fn((request) => {
         hostRequests.push(request);
-        const reply = responder(request);
-        queueMicrotask(() => {
+        const answer = (reply) => {
           if (reply instanceof Error) {
             port.__emitDisconnect();
           } else {
             port.__emitMessage(reply);
           }
-        });
+        };
+        const reply = responder(request);
+        if (reply instanceof Promise) {
+          reply.then(answer);
+        } else {
+          queueMicrotask(() => answer(reply));
+        }
       });
       return port;
     });
@@ -145,6 +151,15 @@ describe("background.js passkeys", () => {
   function openedId() {
     const { url } = api.windows.create.mock.calls.at(-1)[0];
     return url.slice(url.indexOf("#") + 1);
+  }
+
+  // A host reply the test releases when it chooses.
+  function held() {
+    let release;
+    const promise = new Promise((resolve) => {
+      release = resolve;
+    });
+    return { answer: () => promise, release };
   }
 
   function hostAnswers(answers) {
@@ -608,6 +623,28 @@ describe("background.js passkeys", () => {
       expect(api.windows.remove).not.toHaveBeenCalled();
     });
 
+    it("still answers the page with a passkey signed after the window closed", async () => {
+      const reply = held();
+      loadSignIn(reply.answer);
+      const { replies } = pageRequest("get", getRequest());
+      await flush();
+      const choosing = windowMessage({
+        type: "passkey_choose",
+        id: openedId(),
+        store: "personal",
+        name: PASSKEY.name,
+      });
+      await flush();
+      api.__emit("windows.onRemoved", 100);
+      expect(replies).toEqual([]);
+      reply.release({ assertion: ASSERTION });
+      expect(await choosing).toEqual({ ok: true, done: true });
+      expect(replies).toEqual([
+        { credential: expect.objectContaining({ kind: "get" }) },
+      ]);
+      expect(api.windows.remove).not.toHaveBeenCalled();
+    });
+
     it("closes the window when the page goes away", async () => {
       loadSignIn();
       const { port } = pageRequest("get", getRequest());
@@ -772,6 +809,68 @@ describe("background.js passkeys", () => {
         response: { error: "passkey_exists", store: "work" },
       });
       expect(replies).toEqual([]);
+    });
+
+    it("still answers the page with a passkey created after the window closed", async () => {
+      const reply = held();
+      loadCreate(reply.answer);
+      const { replies } = pageRequest("create", createRequest());
+      await flush();
+      const saving = windowMessage({
+        type: "passkey_save",
+        id: openedId(),
+        store: "work",
+        name: "example.com",
+      });
+      await flush();
+      api.__emit("windows.onRemoved", 100);
+      expect(replies).toEqual([]);
+      reply.release({ registration: REGISTRATION });
+      expect(await saving).toEqual({ ok: true, done: true });
+      expect(replies).toEqual([
+        {
+          credential: expect.objectContaining({ kind: "create", id: "bmV3" }),
+        },
+      ]);
+      expect(api.windows.remove).not.toHaveBeenCalled();
+    });
+
+    it("rejects the request when the save fails after the window closed", async () => {
+      const reply = held();
+      loadCreate(reply.answer);
+      const { replies } = pageRequest("create", createRequest());
+      await flush();
+      const saving = windowMessage({
+        type: "passkey_save",
+        id: openedId(),
+        store: "work",
+        name: "example.com",
+      });
+      await flush();
+      api.__emit("windows.onRemoved", 100);
+      reply.release({ error: "passkey_exists", store: "work" });
+      await saving;
+      expect(replies).toEqual([{ error: "NotAllowedError" }]);
+      expect(api.windows.remove).not.toHaveBeenCalled();
+    });
+
+    it("rejects the request when the host dies after the window closed", async () => {
+      const reply = held();
+      loadCreate(reply.answer);
+      const { replies } = pageRequest("create", createRequest());
+      await flush();
+      const saving = windowMessage({
+        type: "passkey_save",
+        id: openedId(),
+        store: "work",
+        name: "example.com",
+      });
+      await flush();
+      api.__emit("windows.onRemoved", 100);
+      reply.release(new Error("host died"));
+      await saving.catch(() => {});
+      await flush();
+      expect(replies).toEqual([{ error: "NotAllowedError" }]);
     });
 
     it.each([
