@@ -595,6 +595,22 @@ describe("background.js", () => {
       expect(reply.error).toBe("native host disconnected before reply");
     });
 
+    it("reports the port's own error on disconnect (Firefox)", async () => {
+      const replyPromise = invokeBackgroundListener(api, {
+        type: "list_stores",
+      });
+      const port = lastConnectedPort(api);
+      api.runtime.lastError = undefined;
+      port.__emitDisconnect({
+        message: "No such native application wtf.metio.pasejo",
+      });
+      const reply = await replyPromise;
+      expect(reply).toEqual({
+        ok: false,
+        error: "No such native application wtf.metio.pasejo",
+      });
+    });
+
     it("times out after 30 seconds when the host stays silent", async () => {
       vi.useFakeTimers();
       const replyPromise = invokeBackgroundListener(api, {
@@ -853,6 +869,30 @@ describe("background.js", () => {
       expect(result.response.hint).toBe(
         "native host disconnected before reply",
       );
+    });
+
+    it("query_multi_stream reports the native port's own error on disconnect (Firefox)", () => {
+      const { messages } = openQueryStream(api, [
+        { domain: "a.test", store: "a" },
+        { domain: "b.test", store: "b" },
+      ]);
+      const nativePort = lastConnectedPort(api);
+      api.runtime.lastError = undefined;
+      nativePort.__emitDisconnect({
+        message: "No such native application wtf.metio.pasejo",
+      });
+      const results = messages.filter((m) => m.type === "result");
+      expect(results.map((r) => r.response)).toEqual([
+        {
+          error: "transport_error",
+          hint: "No such native application wtf.metio.pasejo",
+        },
+        {
+          error: "transport_error",
+          hint: "No such native application wtf.metio.pasejo",
+        },
+      ]);
+      expect(messages.at(-1)).toEqual({ type: "done" });
     });
 
     it("query_multi_stream emits a top-level `error` and disconnects when a reply violates the size limits", () => {
