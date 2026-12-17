@@ -727,6 +727,7 @@ function servePasskeyPort(port) {
     passkeys: [],
     lookalikes: [],
     windowId: null,
+    windowClosed: false,
     busy: false,
     settled: false,
   };
@@ -837,12 +838,18 @@ async function startPasskeyRequest(entry, kind, options) {
   entry.windowId = created.id;
 }
 
-// Closing the window rejects the request as a cancelled one.
+// Closing the window rejects the request as a cancelled one. While a
+// host request runs, the host may already be storing a passkey or
+// signing, so the answer waits for it: `runExclusively` hands a
+// credential to the page and rejects every other outcome.
 api.windows.onRemoved.addListener((windowId) => {
   for (const entry of passkeyRequests.values()) {
     if (entry.windowId === windowId) {
       entry.windowId = null;
-      answerPage(entry, { error: "NotAllowedError" });
+      entry.windowClosed = true;
+      if (!entry.busy) {
+        answerPage(entry, { error: "NotAllowedError" });
+      }
     }
   }
 });
@@ -896,7 +903,9 @@ function describePasskeyRequest(entry) {
 }
 
 // One host round-trip per request at a time, so a double click cannot
-// sign twice or create two passkeys.
+// sign twice or create two passkeys. A task that did not answer the page
+// leaves the request open for the window to try again; once the window
+// is gone nobody can, so the request is rejected.
 async function runExclusively(entry, task) {
   if (entry.busy) {
     return { ok: false, error: "busy" };
@@ -906,6 +915,9 @@ async function runExclusively(entry, task) {
     return await task();
   } finally {
     entry.busy = false;
+    if (entry.windowClosed) {
+      answerPage(entry, { error: "NotAllowedError" });
+    }
   }
 }
 
