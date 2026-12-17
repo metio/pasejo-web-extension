@@ -20,7 +20,26 @@
 
   const ports = new Map();
 
+  // The page waits for a reply with no timeout of its own, so every
+  // request gets one. A decline hands the request to the browser's own
+  // authenticator.
   function relay(id, kind, options) {
+    try {
+      connect(id, kind, options);
+    } catch (_) {
+      // The extension context is gone (the extension was updated,
+      // reloaded or disabled while this tab stayed open) or the port
+      // broke before the request went out.
+      window.postMessage({ type: REPLY, id, reply: { decline: true } }, "/");
+      abort(id);
+    }
+  }
+
+  function connect(id, kind, options) {
+    // A JSON copy leaves only plain data of this world: Firefox hands
+    // the page's objects to content scripts behind wrappers that a
+    // port's structured clone may refuse.
+    const request = { type: "request", kind, options: JSON.parse(JSON.stringify(options)) };
     const port = api.runtime.connect({ name: PORT_NAME });
     const keepalive = setInterval(() => {
       port.postMessage({ type: "keepalive" });
@@ -39,7 +58,7 @@
     });
     // The background went away without answering.
     port.onDisconnect.addListener(() => answer({ error: "NotAllowedError" }));
-    port.postMessage({ type: "request", kind, options });
+    port.postMessage(request);
   }
 
   function abort(id) {
@@ -57,10 +76,7 @@
       return;
     }
     if (data.type === REQUEST && !ports.has(data.id)) {
-      // A JSON copy leaves only plain data of this world: Firefox hands
-      // the page's objects to content scripts behind wrappers that a
-      // port's structured clone may refuse.
-      relay(data.id, String(data.kind), JSON.parse(JSON.stringify(data.options ?? null)));
+      relay(data.id, String(data.kind), data.options ?? null);
     } else if (data.type === ABORT) {
       abort(data.id);
     }

@@ -104,6 +104,41 @@ describe("content/webauthn-relay.js", () => {
     ]);
   });
 
+  // A tab that was open while the extension was updated, reloaded or
+  // disabled keeps the relay, but its extension context is gone and
+  // `runtime.connect` throws.
+  it("declines when the background cannot be reached", () => {
+    api.runtime.connect.mockImplementationOnce(() => {
+      throw new Error("Extension context invalidated.");
+    });
+    request("x");
+    expect(posted.map((p) => p.message)).toEqual([
+      { type: "pasejo:webauthn-reply", id: "x", reply: { decline: true } },
+    ]);
+    vi.advanceTimersByTime(60_000);
+    expect(posted).toHaveLength(1);
+  });
+
+  it("declines and closes the port when the request cannot be sent", () => {
+    const disconnect = vi.fn();
+    api.runtime.connect.mockImplementationOnce(() => ({
+      onMessage: { addListener: vi.fn() },
+      onDisconnect: { addListener: vi.fn() },
+      postMessage: vi.fn(() => {
+        throw new Error("Attempting to use a disconnected port object");
+      }),
+      disconnect,
+    }));
+    request("y");
+    expect(posted.map((p) => p.message)).toEqual([
+      { type: "pasejo:webauthn-reply", id: "y", reply: { decline: true } },
+    ]);
+    expect(disconnect).toHaveBeenCalled();
+    // The id is free again, so the page may ask once more.
+    request("y");
+    expect(backgroundPorts).toHaveLength(1);
+  });
+
   it("keeps the background awake while the request is open", () => {
     request();
     vi.advanceTimersByTime(20_000);
