@@ -233,7 +233,9 @@ describe("background.js", () => {
     });
 
     it("accepts a query reply whose `results` is an array", async () => {
-      const reply = await exchangeQuery({ results: [{ name: "alice" }] });
+      const reply = await exchangeQuery({
+        results: [{ name: "alice", store: "personal" }],
+      });
       expect(reply.ok).toBe(true);
       expect(reply.response.results[0].name).toBe("alice");
     });
@@ -245,6 +247,32 @@ describe("background.js", () => {
         error: "decode_error",
         hint: "`results` is not an array",
       });
+    });
+
+    it.each([
+      [[null], "`stores[]` is not an object"],
+      [[42], "`stores[]` is not an object"],
+      [[["a"]], "`stores[]` is not an object"],
+      [[{ default: true }], "`stores[].name` is not a string"],
+      [[{ name: 7 }], "`stores[].name` is not a string"],
+      [[{ name: "a", default: "yes" }], "`stores[].default` is not a boolean"],
+    ])("synthesises decode_error when a list_stores entry is malformed (%j)", async (stores, hint) => {
+      const reply = await exchangeListStores({ protocol_version: 4, stores });
+      expect(reply.ok).toBe(true);
+      expect(reply.response).toEqual({ error: "decode_error", hint });
+    });
+
+    it.each([
+      [[null], "`results[]` is not an object"],
+      [[42], "`results[]` is not an object"],
+      [[["alice"]], "`results[]` is not an object"],
+      [[{ store: "s" }], "`results[].name` is not a string"],
+      [[{ name: "alice" }], "`results[].store` is not a string"],
+      [[{ name: "alice", store: 3 }], "`results[].store` is not a string"],
+    ])("synthesises decode_error when a query result is not an object or lacks string name/store (%j)", async (results, hint) => {
+      const reply = await exchangeQuery({ results });
+      expect(reply.ok).toBe(true);
+      expect(reply.response).toEqual({ error: "decode_error", hint });
     });
 
     it("accepts a query reply naming look-alike domains", async () => {
@@ -394,7 +422,7 @@ describe("background.js", () => {
         { domain: "b.test", store: "b" },
       ]);
       const nativePort = lastConnectedPort(api);
-      nativePort.__emitMessage({ request_id: 1, results: [{ name: "good" }] });
+      nativePort.__emitMessage({ request_id: 1, results: [{ name: "good", store: "personal" }] });
       nativePort.__emitMessage({ request_id: 2, results: "broken" });
       const results = messages.filter((m) => m.type === "result");
       expect(results.find((r) => r.index === 0).response.results[0].name).toBe(
@@ -413,7 +441,7 @@ describe("background.js", () => {
         { domain: "b.test", store: "b" },
       ]);
       const nativePort = lastConnectedPort(api);
-      nativePort.__emitMessage({ request_id: 1, results: [{ name: "good" }] });
+      nativePort.__emitMessage({ request_id: 1, results: [{ name: "good", store: "personal" }] });
       nativePort.__emitMessage({
         request_id: 2,
         error: "identity_locked",
@@ -696,9 +724,9 @@ describe("background.js", () => {
       ]);
       // Replies arrive in arbitrary order; each becomes a `result`
       // message addressed to the matching input index.
-      nativePort.__emitMessage({ request_id: 2, results: [{ name: "beta-hit" }] });
-      nativePort.__emitMessage({ request_id: 1, results: [{ name: "alpha-hit" }] });
-      nativePort.__emitMessage({ request_id: 3, results: [{ name: "gamma-hit" }] });
+      nativePort.__emitMessage({ request_id: 2, results: [{ name: "beta-hit", store: "personal" }] });
+      nativePort.__emitMessage({ request_id: 1, results: [{ name: "alpha-hit", store: "personal" }] });
+      nativePort.__emitMessage({ request_id: 3, results: [{ name: "gamma-hit", store: "personal" }] });
       const results = messages.filter((m) => m.type === "result");
       expect(results).toHaveLength(3);
       const byIndex = Object.fromEntries(
@@ -734,7 +762,7 @@ describe("background.js", () => {
       ]);
       const nativePort = lastConnectedPort(api);
       // Only one reply lands before the native side disconnects.
-      nativePort.__emitMessage({ request_id: 2, results: [{ name: "b" }] });
+      nativePort.__emitMessage({ request_id: 2, results: [{ name: "b", store: "personal" }] });
       api.runtime.lastError = { message: "host crashed" };
       nativePort.__emitDisconnect();
       const results = messages.filter((m) => m.type === "result");
@@ -1085,9 +1113,9 @@ describe("background.js", () => {
         { domain: "a.test", store: "a" },
       ]);
       const nativePort = lastConnectedPort(api);
-      nativePort.__emitMessage({ request_id: 1, results: [{ name: "first" }] });
+      nativePort.__emitMessage({ request_id: 1, results: [{ name: "first", store: "personal" }] });
       // Late duplicate — must be silently dropped, must not re-emit.
-      nativePort.__emitMessage({ request_id: 1, results: [{ name: "second" }] });
+      nativePort.__emitMessage({ request_id: 1, results: [{ name: "second", store: "personal" }] });
       const results = messages.filter((m) => m.type === "result");
       expect(results).toHaveLength(1);
       expect(results[0].response.results[0].name).toBe("first");
@@ -1128,7 +1156,7 @@ describe("background.js", () => {
         const nativePort = lastConnectedPort(api);
         nativePort.__emitMessage({
           request_id: 1,
-          results: [{ name: "real" }],
+          results: [{ name: "real", store: "personal" }],
         });
         // The slot is settled; the captured per-request timer would
         // be a no-op in a real browser if clearTimeout caught it in
@@ -1139,7 +1167,7 @@ describe("background.js", () => {
         // and the stale-timer's transport_error did NOT overwrite it.
         const results = messages.filter((m) => m.type === "result");
         expect(results).toHaveLength(1);
-        expect(results[0].response).toEqual({ results: [{ name: "real" }] });
+        expect(results[0].response).toEqual({ results: [{ name: "real", store: "personal" }] });
         expect(results[0].response.error).toBeUndefined();
       } finally {
         globalThis.setTimeout = origSetTimeout;
