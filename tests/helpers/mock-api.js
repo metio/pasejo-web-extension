@@ -167,7 +167,7 @@ export function makeApiMock() {
 export function makePortMock(name = "wtf.metio.pasejo") {
   const onMessageListeners = [];
   const onDisconnectListeners = [];
-  return {
+  const port = {
     name,
     onMessage: {
       addListener: vi.fn((l) => onMessageListeners.push(l)),
@@ -182,12 +182,19 @@ export function makePortMock(name = "wtf.metio.pasejo") {
         l(message);
       }
     },
-    __emitDisconnect() {
+    // Firefox reports why a native port disconnected on the port's own
+    // `error` property, and every browser hands the port to the
+    // listener; Chrome reports the reason through `runtime.lastError`.
+    __emitDisconnect(error) {
+      if (error !== undefined) {
+        port.error = error;
+      }
       for (const l of onDisconnectListeners) {
-        l();
+        l(port);
       }
     },
   };
+  return port;
 }
 
 // Returns the popup-facing and background-facing halves of a paired

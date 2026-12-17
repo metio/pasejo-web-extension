@@ -335,8 +335,10 @@ function sendNativeRequest(request) {
       }
       settle(resolve, message);
     });
-    port.onDisconnect.addListener(() => {
-      const err = api.runtime.lastError;
+    // Firefox puts the reason on the disconnected port, Chrome on
+    // runtime.lastError.
+    port.onDisconnect.addListener((disconnected) => {
+      const err = disconnected.error ?? api.runtime.lastError;
       settle(
         reject,
         new Error(err?.message ?? "native host disconnected before reply"),
@@ -514,8 +516,8 @@ function streamNativeBatch(streamPort, requests) {
     }
     settle(requestId - 1, payload);
   });
-  nativePort.onDisconnect.addListener(() => {
-    const err = api.runtime.lastError;
+  nativePort.onDisconnect.addListener((disconnected) => {
+    const err = disconnected.error ?? api.runtime.lastError;
     const reason = err?.message ?? "native host disconnected before reply";
     // Mark every still-pending request as transport-failed and
     // close the popup port. The popup will surface those as
