@@ -1191,6 +1191,54 @@ describe("fill.js content script", () => {
       expect(input.value).toBe("p");
     });
 
+    it("refuses a field made transparent with filter: opacity(0)", async () => {
+      const { reply, input } = await fillLonePassword((el) => {
+        el.style.filter = "opacity(0)";
+      });
+      expect(reply).toMatchObject({ ok: false, reason: "hidden" });
+      expect(input.value).toBe("");
+    });
+
+    it("refuses a field inside an ancestor filtered to a transparent percentage", async () => {
+      const { reply, input } = await fillLonePassword((el) =>
+        wrap(el, "filter: blur(1px) opacity(5%)"),
+      );
+      expect(reply).toMatchObject({ ok: false, reason: "hidden" });
+      expect(input.value).toBe("");
+    });
+
+    it("multiplies filter opacity into the opacity of the ancestors", async () => {
+      const { reply } = await fillLonePassword((el) => {
+        el.style.filter = "opacity(0.3)";
+        wrap(el, "opacity: 0.3");
+      });
+      expect(reply).toMatchObject({ ok: false, reason: "hidden" });
+    });
+
+    it("fills a field whose filter keeps it visible", async () => {
+      const { reply, input } = await fillLonePassword((el) =>
+        wrap(el, "filter: grayscale(1) opacity(2) opacity(0.5)"),
+      );
+      expect(reply.ok).toBe(true);
+      expect(input.value).toBe("p");
+    });
+
+    it("refuses a masked field", async () => {
+      const { reply, input } = await fillLonePassword((el) => {
+        el.style.maskImage = "linear-gradient(transparent, transparent)";
+      });
+      expect(reply).toMatchObject({ ok: false, reason: "hidden" });
+      expect(input.value).toBe("");
+    });
+
+    it("refuses a field inside a masked ancestor", async () => {
+      const { reply, input } = await fillLonePassword((el) =>
+        wrap(el, "mask-image: linear-gradient(transparent, transparent)"),
+      );
+      expect(reply).toMatchObject({ ok: false, reason: "hidden" });
+      expect(input.value).toBe("");
+    });
+
     it("refuses a field the browser itself reports as not visible", async () => {
       const { reply } = await fillLonePassword((el) => {
         el.checkVisibility = vi.fn(() => false);
@@ -1409,6 +1457,26 @@ describe("fill.js content script", () => {
       });
       const decoy = makeVisibleInput("password");
       decoy.style.opacity = "0";
+      const reply = await callListener(api, {
+        type: "fill",
+        username: "alice",
+        password: "p",
+      });
+      expect(reply.filled).toEqual({
+        username: true,
+        password: false,
+        otp: false,
+      });
+      expect(username.value).toBe("alice");
+      expect(decoy.value).toBe("");
+    });
+
+    it("fills only the username of a multi-step page whose password field is a filtered decoy", async () => {
+      const username = makeVisibleInput("email", {
+        props: { name: "email" },
+      });
+      const decoy = makeVisibleInput("password");
+      decoy.style.filter = "opacity(0)";
       const reply = await callListener(api, {
         type: "fill",
         username: "alice",

@@ -108,12 +108,12 @@
   const MIN_EFFECTIVE_OPACITY = 0.1;
 
   // Why `el` cannot take a credential right now, or null when it can:
-  // "hidden" when it or an ancestor is not rendered, has no size or is
-  // (nearly) transparent, "offscreen" when scrolling cannot bring its
-  // centre into the viewport, "covered" when another element is what
-  // the user would hit at its centre. A page that hides a field or lays
-  // something over it would collect a credential the user cannot see go
-  // in.
+  // "hidden" when it or an ancestor is not rendered, has no size, is
+  // masked or is (nearly) transparent through `opacity` or a filter,
+  // "offscreen" when scrolling cannot bring its centre into the
+  // viewport, "covered" when another element is what the user would hit
+  // at its centre. A page that hides a field or lays something over it
+  // would collect a credential the user cannot see go in.
   function fillBlocker(el) {
     if (isConcealed(el)) {
       return "hidden";
@@ -158,12 +158,31 @@
       if (style.display === "none") {
         return true;
       }
+      // A mask can paint any part of the element transparent, and
+      // whether the field stays readable under it cannot be told from
+      // the computed style.
+      if (style.maskImage && style.maskImage !== "none") {
+        return true;
+      }
       const own = Number.parseFloat(style.opacity);
       if (!Number.isNaN(own)) {
         opacity *= own;
       }
+      opacity *= filterOpacity(style.filter);
     }
     return opacity < MIN_EFFECTIVE_OPACITY;
+  }
+
+  // The product of the `opacity()` functions in a computed `filter`,
+  // each a number or a percentage and clamped to 1 as CSS does.
+  function filterOpacity(filter) {
+    let factor = 1;
+    for (const [, amount, percent] of filter.matchAll(
+      /\bopacity\(\s*(\d*\.?\d+)(%?)\s*\)/g,
+    )) {
+      factor *= Math.min(Number.parseFloat(amount) / (percent ? 100 : 1), 1);
+    }
+    return factor;
   }
 
   // The element `node` renders inside: the slot a light-DOM child is
