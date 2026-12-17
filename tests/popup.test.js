@@ -2189,6 +2189,55 @@ describe("popup.js", () => {
       expect(popup.elements.status.textContent).not.toMatch(/skipped/);
     });
 
+    it("closes a superseded multi-store stream before the fresher query asks the host", async () => {
+      const { api, popup } = await setUp();
+      vi.useFakeTimers();
+      popup.state.domain = "example.com";
+      popup.state.store = popup.ALL_STORES;
+      popup.state.protocolOk = true;
+      popup.state.stores = [{ name: "a" }, { name: "b" }];
+      const q1 = popup.runQuery();
+      const q1Pair = api.__streamPairs.at(-1);
+      // The background tears the native host (and any key prompt it
+      // holds) down when its end of the stream port disconnects.
+      const requestsAtClose = [];
+      q1Pair.backgroundPort.onDisconnect.addListener(() => {
+        requestsAtClose.push(api.runtime.sendMessage.mock.calls.length);
+      });
+      popup.state.store = "a";
+      const q2 = popup.runQuery();
+      expect(requestsAtClose).toEqual([0]);
+      expect(api.runtime.sendMessage).toHaveBeenCalledTimes(1);
+      await q1;
+      await q2;
+      // No keepalive keeps pinging the abandoned port.
+      const keepalives = () =>
+        q1Pair.popupPort.postMessage.mock.calls.filter(
+          ([message]) => message?.action === "keepalive",
+        ).length;
+      const before = keepalives();
+      vi.advanceTimersByTime(60_000);
+      expect(keepalives()).toBe(before);
+    });
+
+    it("closes a superseded multi-store stream when the fresher query streams too", async () => {
+      const { api, popup } = await setUp();
+      popup.state.domain = "example.com";
+      popup.state.store = popup.ALL_STORES;
+      popup.state.protocolOk = true;
+      popup.state.stores = [{ name: "a" }, { name: "b" }];
+      const q1 = popup.runQuery();
+      const q1Pair = api.__streamPairs.at(-1);
+      const closed = vi.fn();
+      q1Pair.backgroundPort.onDisconnect.addListener(closed);
+      const q2 = popup.runQuery();
+      const q2Pair = api.__streamPairs.at(-1);
+      expect(closed).toHaveBeenCalledTimes(1);
+      expect(q2Pair.popupPort.disconnect).not.toHaveBeenCalled();
+      q2Pair.backgroundPort.postMessage({ type: "done" });
+      await Promise.all([q1, q2]);
+    });
+
     it("suppresses the 'Searching…' timer when the generation has moved on", async () => {
       const { api, popup } = await setUp();
       vi.useFakeTimers();
@@ -2552,6 +2601,122 @@ describe("popup.js", () => {
       expect(popup.elements.results.querySelector(".otp").textContent).toBe(
         "OTP: 123456",
       );
+    });
+
+    describe("a fill that waits for the reveal", () => {
+      const ALICE = { name: "alice", store: "personal", match_kind: "url_field", score: 0.9 };
+
+      // Renders ALICE from the store "personal" and starts filling it with
+      // a reveal that releases a one-time code once `gate` resolves.
+      async function startGatedFill() {
+        const { api, popup } = await setUp();
+        stubHost(api, {
+          results: { "example.com": [ALICE] },
+          reveal: (message) => ({
+            credential: { ...CREDENTIAL, name: message.name, otp: "123456" },
+          }),
+        });
+        const host = api.runtime.sendMessage;
+        const gate = deferred();
+        api.runtime.sendMessage = vi.fn(async (message) => {
+          if (message.type === "reveal") {
+            await gate.promise;
+          }
+          if (message.type === "list_stores") {
+            return {
+              ok: true,
+              response: {
+                protocol_version: 3,
+                stores: [{ name: "personal", default: true }, { name: "work" }],
+              },
+            };
+          }
+          return host(message);
+        });
+        stubFrames(api, [
+          { frameId: 0, fill: { ok: true, filled: { username: true, password: true, otp: false } } },
+        ]);
+        vi.spyOn(window, "close").mockImplementation(() => {});
+        popup.state.domain = "example.com";
+        popup.state.stores = [{ name: "personal" }, { name: "work" }];
+        popup.renderStores(popup.state.stores, "personal");
+        popup.state.store = popup.readSelectedStore();
+        await popup.runQuery();
+        const row = popup.elements.results.firstElementChild;
+        const fill = popup.fillIntoActiveTab(ALICE, row);
+        await flushAsync();
+        return { api, popup, gate, row, fill };
+      }
+
+      const queries = (api) =>
+        api.runtime.sendMessage.mock.calls.filter(
+          ([message]) => message.type === "query",
+        ).length;
+
+      it("keeps the store dropdown from replacing the row that shows the released code", async () => {
+        const { api, popup, gate, row, fill } = await startGatedFill();
+        expect(popup.elements.store.disabled).toBe(true);
+        const before = queries(api);
+        popup.elements.store.value = "work";
+        popup.elements.store.dispatchEvent(new Event("change"));
+        await flushAsync();
+        gate.resolve();
+        await fill;
+        await flushAsync();
+        expect(queries(api)).toBe(before);
+        expect(popup.state.store).toBe("personal");
+        expect(popup.elements.store.value).toBe("personal");
+        expect(popup.elements.store.disabled).toBe(false);
+        expect(row.isConnected).toBe(true);
+        expect(popup.elements.results.querySelector(".otp").textContent).toBe(
+          "OTP: 123456",
+        );
+        expect(popup.elements.status.textContent).toMatch(/shown below/);
+      });
+
+      it("keeps Refresh from replacing the row that shows the released code", async () => {
+        const { api, popup, gate, row, fill } = await startGatedFill();
+        expect(popup.elements.refresh.disabled).toBe(true);
+        popup.elements.refresh.click();
+        await flushAsync();
+        gate.resolve();
+        await fill;
+        await flushAsync();
+        expect(
+          api.runtime.sendMessage.mock.calls.filter(
+            ([message]) => message.type === "list_stores",
+          ),
+        ).toHaveLength(0);
+        expect(popup.elements.refresh.disabled).toBe(false);
+        expect(row.isConnected).toBe(true);
+        expect(popup.elements.results.querySelector(".otp").textContent).toBe(
+          "OTP: 123456",
+        );
+      });
+
+      it("runs a query a Refresh started before the fill once the fill ends", async () => {
+        const { api, popup, gate, row, fill } = await startGatedFill();
+        const before = queries(api);
+        // A query that was already under way when the fill began, as
+        // the one a Refresh starts after its store roster arrives.
+        const query = popup.runQuery();
+        await flushAsync();
+        expect(queries(api)).toBe(before);
+        expect(row.isConnected).toBe(true);
+        gate.resolve();
+        await fill;
+        await query;
+        expect(queries(api)).toBe(before + 1);
+      });
+
+      it("leaves Refresh disabled while a Refresh it started is still running", async () => {
+        const { popup, gate, fill } = await startGatedFill();
+        popup.state.refreshing = true;
+        gate.resolve();
+        await fill;
+        expect(popup.elements.refresh.disabled).toBe(true);
+        expect(popup.elements.store.disabled).toBe(false);
+      });
     });
 
     it("marks a per-store error response as skipped and names it in the final status", async () => {
