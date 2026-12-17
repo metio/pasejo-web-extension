@@ -112,7 +112,8 @@ a known property of the design, not a vulnerability.
 * **Credentials go only into fields you can see.** At fill time the
   fill script skips any field that has no size, is not rendered, is
   `visibility: hidden`, is (nearly) transparent through its own or an
-  ancestor's opacity, cannot be scrolled into the viewport, or lies
+  ancestor's `opacity` or `filter: opacity()`, sits under an element
+  with a `mask-image`, cannot be scrolled into the viewport, or lies
   under another element at its centre (a label belonging to the field
   is allowed). A decoy field is passed over for a visible one; when no
   visible field is left, nothing is filled and the popup says why.
