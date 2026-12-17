@@ -497,6 +497,58 @@ describe("fill.js content script", () => {
       expect(otp.value).toBe("654321");
     });
 
+    it("puts the code, not the username, into a field that reads as both", async () => {
+      const otp = makeVisibleInput("text", {
+        props: { name: "otp", placeholder: "Code sent to your email" },
+      });
+      const reply = await callListener(api, {
+        type: "fill",
+        username: "alice",
+        password: "p",
+        otp: "123456",
+      });
+      expect(otp.value).toBe("123456");
+      expect(reply.filled).toEqual({
+        username: false,
+        password: false,
+        otp: true,
+      });
+    });
+
+    it("fills the username beside a code field that also reads as a username", async () => {
+      const username = makeVisibleInput("email", { props: { name: "email" } });
+      const otp = makeVisibleInput("text", {
+        props: { name: "login_otp" },
+      });
+      const reply = await callListener(api, {
+        type: "fill",
+        username: "alice",
+        otp: "123456",
+      });
+      expect(username.value).toBe("alice");
+      expect(otp.value).toBe("123456");
+      expect(reply.filled).toEqual({
+        username: true,
+        password: false,
+        otp: true,
+      });
+    });
+
+    it("never puts a username into a one-time-code field", async () => {
+      const otp = makeVisibleInput("text", {
+        props: {
+          autocomplete: "one-time-code",
+          name: "account_code",
+        },
+      });
+      const reply = await callListener(api, {
+        type: "fill",
+        username: "alice",
+      });
+      expect(reply.error).toMatch(/No password input found/);
+      expect(otp.value).toBe("");
+    });
+
     it("fills a name-hinted OTP field when autocomplete is absent", async () => {
       const otp = makeVisibleInput("tel", { props: { name: "totp_code" } });
       const reply = await callListener(api, { type: "fill", otp: "999000" });
