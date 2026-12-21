@@ -13,12 +13,20 @@
 // does not carry, so a request this file lets through can still be
 // refused there with `origin_mismatch`.
 (function installPasejoPasskeys(scope) {
-  // The COSE algorithm pasejo creates passkeys for.
+  // The COSE algorithms pasejo creates passkeys for. Every host with
+  // passkeys creates ES256; hosts that list `ML_DSA_FEATURE` also create
+  // ML-DSA-87 and ML-DSA-65 and pick the relying party's first choice.
   const ES256 = -7;
+  const ML_DSA_65 = -49;
+  const ML_DSA_87 = -50;
+  const KNOWN_ALGORITHMS = Object.freeze([ML_DSA_87, ML_DSA_65, ES256]);
 
   // The entry of `list_stores`' `features` that announces the
   // `passkey_query`, `passkey_get` and `passkey_create` actions.
   const PASSKEY_FEATURE = "passkeys";
+
+  // The entry of `list_stores`' `features` that announces ML-DSA passkeys.
+  const ML_DSA_FEATURE = "passkeys-ml-dsa";
 
   // The pages the WebAuthn scripts run on: secure origins, and plain
   // `http` only on `localhost` and its subdomains, which WebAuthn also
@@ -119,6 +127,21 @@
     );
   }
 
+  // The COSE algorithms the host of a `list_stores` reply creates.
+  function createdAlgorithms(reply) {
+    return Array.isArray(reply?.features) && reply.features.includes(ML_DSA_FEATURE)
+      ? KNOWN_ALGORITHMS
+      : [ES256];
+  }
+
+  // Whether the host of a `list_stores` reply creates a key type the
+  // registration `request` accepts. Sign-ins need no check: the host
+  // signs with whatever key the stored passkey holds.
+  function hostCreates(request, reply) {
+    const created = createdAlgorithms(reply);
+    return request.algorithms.some((alg) => created.includes(alg));
+  }
+
   // The names of the stores in a `list_stores` reply.
   function storeNames(reply) {
     if (!Array.isArray(reply?.stores)) {
@@ -214,8 +237,9 @@
   // origins WebAuthn does not accept, RP IDs the origin may not use,
   // conditional and silent mediation, required user verification (the
   // host signs with UV=0, so the relying party would refuse the
-  // assertion), cross-platform authenticators, registrations that do not
-  // offer ES256, and anything malformed.
+  // assertion), cross-platform authenticators, registrations that offer
+  // none of `KNOWN_ALGORITHMS`, and anything malformed. Whether the host
+  // at hand creates one of the offered algorithms is `hostCreates`'.
   function examine(kind, options, sender) {
     if (sender?.frameId !== 0) {
       return decline("frame");
@@ -291,7 +315,7 @@
     if (algs === null) {
       return decline("malformed");
     }
-    if (!algs.includes(ES256)) {
+    if (!algs.some((alg) => KNOWN_ALGORITHMS.includes(alg))) {
       return decline("algorithm");
     }
     const excludeCredentials = credentialIds(publicKey.excludeCredentials);
@@ -321,7 +345,10 @@
 
   scope.PASEJO_PASSKEYS = Object.freeze({
     ES256,
+    ML_DSA_65,
+    ML_DSA_87,
     PASSKEY_FEATURE,
+    ML_DSA_FEATURE,
     PASSKEY_ORIGINS,
     SCRIPT_IDS,
     PORT_NAME,
@@ -330,6 +357,8 @@
     originHost,
     rpIdPermitted,
     supportsPasskeys,
+    createdAlgorithms,
+    hostCreates,
     storeNames,
     clientDataJSON,
     sha256,

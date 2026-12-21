@@ -255,8 +255,9 @@ without opening a window:
 * requests that require user verification, since the desktop host cannot
   verify who you are and signs without the user-verified flag, which such
   a website refuses;
-* registrations for security keys only (`cross-platform`) or without the
-  ES256 algorithm, the one pasejo creates;
+* registrations for security keys only (`cross-platform`) or without a
+  key type pasejo creates: ES256, and ML-DSA-87 and ML-DSA-65 with a
+  pasejo that announces `passkeys-ml-dsa`;
 * every request while the host does not offer passkeys.
 
 Each passkey request from a page decrypts the lookup data of every store

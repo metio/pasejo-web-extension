@@ -449,7 +449,7 @@
     "description": "Host error origin_mismatch."
   },
   "errorPasskeyAlgorithmUnsupported": {
-    "message": "이 사이트는 pasejo가 만드는 키 유형(ES256)을 받지 않습니다.",
+    "message": "이 사이트는 pasejo가 만드는 키 유형(ML-DSA-87, ML-DSA-65, ES256)을 받지 않습니다.",
     "description": "Host error algorithm_unsupported."
   },
   "errorPasskeyCredentialExcluded": {

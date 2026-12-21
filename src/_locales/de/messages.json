@@ -449,7 +449,7 @@
     "description": "Host error origin_mismatch."
   },
   "errorPasskeyAlgorithmUnsupported": {
-    "message": "Die Website akzeptiert keinen Schlüsseltyp, den pasejo erstellt (ES256).",
+    "message": "Die Website akzeptiert keinen Schlüsseltyp, den pasejo erstellt (ML-DSA-87, ML-DSA-65, ES256).",
     "description": "Host error algorithm_unsupported."
   },
   "errorPasskeyCredentialExcluded": {

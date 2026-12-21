@@ -58,13 +58,13 @@ function getRequest(publicKey = {}) {
   };
 }
 
-function createRequest() {
+function createRequest(pubKeyCredParams = [{ type: "public-key", alg: -7 }]) {
   return {
     publicKey: {
       challenge: CHALLENGE,
       rp: { id: "example.com", name: "Example" },
       user: { id: "dXNlcg", name: "alice", displayName: "Alice" },
-      pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+      pubKeyCredParams,
       excludeCredentials: [{ type: "public-key", id: "b2xk" }],
       extensions: { credProps: true },
     },
@@ -312,6 +312,30 @@ describe("background.js passkeys", () => {
       const { replies } = pageRequest("create", createRequest());
       await flush();
       expect(replies).toEqual([{ decline: true }]);
+    });
+
+    it("declines an ML-DSA-only registration on a host without ML-DSA", async () => {
+      load({ responder: () => LISTING });
+      const { replies } = pageRequest(
+        "create",
+        createRequest([{ type: "public-key", alg: -50 }]),
+      );
+      await flush();
+      expect(replies).toEqual([{ decline: true }]);
+      expect(api.windows.create).not.toHaveBeenCalled();
+    });
+
+    it("opens the window for an ML-DSA-only registration on a host with ML-DSA", async () => {
+      load({
+        responder: () => ({ ...LISTING, features: ["passkeys", "passkeys-ml-dsa"] }),
+      });
+      const { replies } = pageRequest(
+        "create",
+        createRequest([{ type: "public-key", alg: -50 }, { type: "public-key", alg: -49 }]),
+      );
+      await flush();
+      expect(replies).toEqual([]);
+      expect(api.windows.create).toHaveBeenCalledTimes(1);
     });
 
     it("declines when no store is configured", async () => {

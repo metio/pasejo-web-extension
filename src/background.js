@@ -780,7 +780,8 @@ function closePasskeyWindow(windowId) {
 }
 
 // Declines unless the request passes `examine` and the host serves
-// passkeys. A sign-in is declined, without a window, when no store holds
+// passkeys, and a registration unless the host creates a key type it
+// offers. A sign-in is declined, without a window, when no store holds
 // a passkey for it and none resembles the page; a registration always
 // opens the window, where the user picks the store or passes the request
 // on.
@@ -792,7 +793,11 @@ async function startPasskeyRequest(entry, kind, options) {
   }
   const listing = await sendNativeRequest({ action: ACTION.ListStores });
   const stores = PASSKEYS.storeNames(listing);
-  if (!PASSKEYS.supportsPasskeys(listing) || stores.length === 0) {
+  if (
+    !PASSKEYS.supportsPasskeys(listing) ||
+    stores.length === 0 ||
+    (request.kind === "create" && !PASSKEYS.hostCreates(request, listing))
+  ) {
     answerPage(entry, { decline: true });
     return;
   }

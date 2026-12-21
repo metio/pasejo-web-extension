@@ -449,7 +449,7 @@
     "description": "Host error origin_mismatch."
   },
   "errorPasskeyAlgorithmUnsupported": {
-    "message": "该网站不接受 pasejo 创建的密钥类型（ES256）。",
+    "message": "该网站不接受 pasejo 创建的密钥类型（ML-DSA-87、ML-DSA-65、ES256）。",
     "description": "Host error algorithm_unsupported."
   },
   "errorPasskeyCredentialExcluded": {
