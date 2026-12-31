@@ -239,7 +239,7 @@
   // host signs with UV=0, so the relying party would refuse the
   // assertion), cross-platform authenticators, registrations that offer
   // none of `KNOWN_ALGORITHMS`, and anything malformed. Whether the host
-  // at hand creates one of the offered algorithms is `hostCreates`'.
+  // at hand creates one of the offered algorithms is `hostCreates`.
   function examine(kind, options, sender) {
     if (sender?.frameId !== 0) {
       return decline("frame");
