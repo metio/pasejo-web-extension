@@ -449,7 +449,7 @@
     "description": "Host error origin_mismatch."
   },
   "errorPasskeyAlgorithmUnsupported": {
-    "message": "このサイトは pasejo が作成する鍵の種類（ES256）を受け付けません。",
+    "message": "このサイトは pasejo が作成する鍵の種類（ML-DSA-87、ML-DSA-65、ES256）を受け付けません。",
     "description": "Host error algorithm_unsupported."
   },
   "errorPasskeyCredentialExcluded": {

@@ -134,6 +134,26 @@ describe("passkeys.js", () => {
     });
   });
 
+  describe("hostCreates", () => {
+    const PLAIN = { protocol_version: 3, features: ["passkeys"] };
+    const ML_DSA = { protocol_version: 3, features: ["passkeys", "passkeys-ml-dsa"] };
+
+    it("creates ES256 on every host and ML-DSA only with the feature", () => {
+      expect(P.createdAlgorithms(PLAIN)).toEqual([-7]);
+      expect(P.createdAlgorithms(ML_DSA)).toEqual([-50, -49, -7]);
+    });
+
+    it.each([
+      [[-7], PLAIN, true],
+      [[-50, -49], PLAIN, false],
+      [[-49], ML_DSA, true],
+      [[-50, -257], ML_DSA, true],
+      [[-257, -8], ML_DSA, false],
+    ])("algorithms %j on %j: %s", (algorithms, reply, expected) => {
+      expect(P.hostCreates({ algorithms }, reply)).toBe(expected);
+    });
+  });
+
   it("lists the store names of a list_stores reply", () => {
     expect(P.storeNames(undefined)).toEqual([]);
     expect(P.storeNames({ stores: "x" })).toEqual([]);
@@ -208,6 +228,15 @@ describe("passkeys.js", () => {
       });
     });
 
+    it("passes on registrations that offer only ML-DSA", () => {
+      const request = P.examine(
+        "create",
+        createOptions({ pubKeyCredParams: [{ type: "public-key", alg: -50 }, { type: "public-key", alg: -49 }] }),
+        TOP,
+      );
+      expect(request.algorithms).toEqual([-50, -49]);
+    });
+
     it("reads an empty pubKeyCredParams as ES256 and RS256", () => {
       const request = P.examine(
         "create",
@@ -242,7 +271,7 @@ describe("passkeys.js", () => {
       ["a cross-platform authenticator", "create", createOptions({ authenticatorSelection: { authenticatorAttachment: "cross-platform" } }), TOP],
       ["malformed params", "create", createOptions({ pubKeyCredParams: "x" }), TOP],
       ["a param without alg", "create", createOptions({ pubKeyCredParams: [{ type: "public-key" }] }), TOP],
-      ["no ES256", "create", createOptions({ pubKeyCredParams: [{ type: "public-key", alg: -257 }, { type: "other", alg: -7 }] }), TOP],
+      ["no known algorithm", "create", createOptions({ pubKeyCredParams: [{ type: "public-key", alg: -257 }, { type: "other", alg: -7 }] }), TOP],
       ["a malformed exclude list", "create", createOptions({ excludeCredentials: "x" }), TOP],
       ["a user handle over 64 bytes", "create", createOptions({ user: { id: b64(new Array(65).fill(1)) } }), TOP],
       ["an overlong user name", "create", createOptions({ user: { id: USER, name: "a".repeat(1025) } }), TOP],
