@@ -418,14 +418,15 @@ Lint the Firefox bundle before submission:
 npx web-ext lint --source-dir=dist/firefox
 ```
 
-Every pull request runs two workflows. `Baseline` runs the checks from
-[metio/ci](https://github.com/metio/ci) that every repository runs: a
-secret scan, the sign-off check, REUSE compliance and the workflow
-policies. `Verify` runs the lints, the unit suite, the build with
-`web-ext lint`, the model checks and the end-to-end suite, and publishes
-the archives under the workflow run. Its `Verify` job passes only when
-every other job passed or was skipped, so `Baseline` and `Verify` are the
-two required checks. Push a `vX.Y.Z` tag to
+Every pull request and every merge group runs two workflows. `Baseline`
+runs the checks from [metio/ci](https://github.com/metio/ci) that every
+repository runs: a secret scan, the sign-off check, REUSE compliance and the workflow
+policies. `Verify` runs the lints on both. The unit suite, the build with
+`web-ext lint`, the model checks and the end-to-end suite run only in the
+merge group, once per change, and the archives are published under that
+workflow run; run them locally before you push. The `Verify` job passes
+only when every other job passed or was skipped, so `Baseline` and
+`Verify` are the two required checks. Push a `vX.Y.Z` tag to
 trigger the release workflow, which runs `./package.sh X.Y.Z`, signs
 `SHA256SUMS` with cosign keyless, and attaches the archives,
 `SHA256SUMS` and `SHA256SUMS.bundle` to a GitHub Release (see
