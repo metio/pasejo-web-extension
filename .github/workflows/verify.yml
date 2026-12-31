@@ -4,6 +4,9 @@
 # Every job installs the toolchain .breto.edn names: @lint brings node, @jdk25
 # the Java that Apalache runs on. `Verify` is the one required check and
 # passes only when every other job succeeded or was skipped.
+#
+# Test, Build, Model and Browser e2e run once per change, in the merge queue. On
+# a pull request they are skipped, because the full local gate runs before a push.
 
 name: Verify
 on:
@@ -20,6 +23,7 @@ jobs:
 
   test:
     name: Test
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -51,6 +55,7 @@ jobs:
 
   build:
     name: Build
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -77,6 +82,7 @@ jobs:
 
   model:
     name: Model
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -126,6 +132,7 @@ jobs:
 
   e2e:
     name: Browser e2e
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
