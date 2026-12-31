@@ -4,6 +4,9 @@
 # Every job installs the toolchain .breto.edn names: @lint brings node, @jdk25
 # the Java that Apalache runs on. `Verify` is the one required check and
 # passes only when every other job succeeded or was skipped.
+#
+# Test, Build, Model and Browser e2e run once per change, in the merge queue. On
+# a pull request they are skipped, because the full local gate runs before a push.
 
 name: Verify
 on:
@@ -16,17 +19,18 @@ permissions:
 jobs:
   lint:
     name: Lint
-    uses: metio/ci/.github/workflows/lint.yml@1936f21f7eb207653b89aa02b43954c55b51f930 # 2026.12.13152523
+    uses: metio/ci/.github/workflows/lint.yml@07236db4ab0856cd25373ba97f526103b3a777ba # 2026.12.18203606
 
   test:
     name: Test
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: metio/ci/breto@1936f21f7eb207653b89aa02b43954c55b51f930 # 2026.12.13152523
+      - uses: metio/ci/breto@07236db4ab0856cd25373ba97f526103b3a777ba # 2026.12.18203606
         with:
           registries: github:metio/toolchains
       - run: npm ci
@@ -51,13 +55,14 @@ jobs:
 
   build:
     name: Build
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: metio/ci/breto@1936f21f7eb207653b89aa02b43954c55b51f930 # 2026.12.13152523
+      - uses: metio/ci/breto@07236db4ab0856cd25373ba97f526103b3a777ba # 2026.12.18203606
         with:
           registries: github:metio/toolchains
       - run: npm ci
@@ -77,13 +82,14 @@ jobs:
 
   model:
     name: Model
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: metio/ci/breto@1936f21f7eb207653b89aa02b43954c55b51f930 # 2026.12.13152523
+      - uses: metio/ci/breto@07236db4ab0856cd25373ba97f526103b3a777ba # 2026.12.18203606
         with:
           registries: github:metio/toolchains
       - run: npm ci
@@ -126,13 +132,14 @@ jobs:
 
   e2e:
     name: Browser e2e
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: metio/ci/breto@1936f21f7eb207653b89aa02b43954c55b51f930 # 2026.12.13152523
+      - uses: metio/ci/breto@07236db4ab0856cd25373ba97f526103b3a777ba # 2026.12.18203606
         with:
           registries: github:metio/toolchains
       - run: npm ci
